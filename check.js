@@ -1,0 +1,85 @@
+// node check.js : cek konten + logika inti. Keluar dengan error kalau ada yang rusak.
+const assert = require('assert');
+const C = require('./core.js');
+const { UNITS, IELTS } = require('./content.js');
+
+let n = 0;
+const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
+const seeded = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const bag = (ws) => ws.map(C.norm).sort().join('|');
+const hasAll = (tiles, want) => { const left = tiles.map(C.norm); return want.every((w) => { const k = left.indexOf(C.norm(w)); if (k < 0) return false; left.splice(k, 1); return true; }); };
+
+// ---------- konten pelajaran ----------
+UNITS.forEach((u, ui) => u.lessons.forEach((l, li) => {
+  const at = `unit ${ui + 1} pelajaran ${li + 1}`;
+  ok(l.s.length >= 4 && l.v.length >= 4 && l.f.length >= 1, `${at}: konten kurang`);
+  ok(new Set(l.s.map((s) => s[1])).size === l.s.length && new Set(l.s.map((s) => s[0])).size === l.s.length, `${at}: kalimat kembar`);
+  ok(new Set(l.v.map((v) => v[1])).size === l.v.length, `${at}: arti kosakata kembar (soal cocokkan jadi ambigu)`);
+  l.f.forEach(([q, o, a, why]) => {
+    ok(q.includes('___') && why, `${at}: soal isian tanpa ___ atau penjelasan: ${q}`);
+    ok(a >= 0 && a < o.length && new Set(o).size === o.length, `${at}: pilihan isian rusak: ${q}`);
+  });
+  l.s.forEach(([en, , alts = []]) => alts.forEach((alt) => ok(bag(C.words(alt)) === bag(C.words(en)), `${at}: urutan alternatif pakai kata lain: ${alt}`)));
+  for (let seed = 1; seed <= 6; seed++) {
+    C.buildLesson(l, { speech: true, rnd: seeded(seed), ref: { u: ui, l: li } }).forEach((it) => {
+      if (it.type === 'choice') ok(it.options.includes(it.answer) && new Set(it.options).size === it.options.length, `${at}: pilihan ganda rusak`);
+      if (it.type === 'tiles') {
+        ok(hasAll(it.tiles, C.words(it.answer)), `${at}: kartu kata kurang untuk: ${it.answer}`);
+        ok(C.tilesCorrect(it, C.words(it.answer)), `${at}: jawaban benar ditolak: ${it.answer}`);
+      }
+      if (it.type === 'match') ok(it.pairs.length >= 4, `${at}: soal cocokkan kurang`);
+      if (it.ref) ok(C.itemFromRef(UNITS, it.ref), `${at}: ref ulangan rusak`);
+    });
+  }
+}));
+ok(C.tilesCorrect({ answer: 'I visited my grandmother yesterday.', alts: ['Yesterday I visited my grandmother'] }, ['yesterday', 'I', 'visited', 'my', 'grandmother']), 'urutan alternatif diterima');
+ok(!C.tilesCorrect({ answer: 'She drinks tea before class.' }, ['She', 'drinks', 'tea']), 'jawaban sepotong ditolak');
+
+// ---------- bank IELTS ----------
+const sets = [...IELTS.listening, ...IELTS.reading];
+sets.forEach((s) => s.qs.forEach((q) => {
+  ok(q.why, `soal IELTS tanpa pembahasan: ${q.q}`);
+  if (q.o) ok(Number.isInteger(q.a) && q.a >= 0 && q.a < q.o.length, `kunci pilihan rusak: ${q.q}`);
+  else ok(Array.isArray(q.a) && q.a.length && C.textCorrect(q, ` ${q.a[0].toUpperCase()} `), `isian rusak: ${q.q}`);
+}));
+IELTS.listening.forEach((s) => ok(s.lines.length && s.lines.every(([w, t]) => (w === 'M' || w === 'W') && t), `rekaman rusak: ${s.title}`));
+ok(IELTS.listening.length >= 2 && IELTS.reading.length >= 1, 'bank mock kurang buat 2 listening + 1 reading');
+ok(C.textCorrect({ a: ['7', 'seven', '7.00', '7:00'] }, '7:00') && C.textCorrect({ a: ['30', 'thirty'] }, '$30'), 'variasi isian diterima');
+ok(C.isCorrect({ o: ['a', 'b'], a: 1 }, 1) && !C.isCorrect({ o: ['a', 'b'], a: 1 }, null) && !C.isCorrect({ a: ['x'] }, null), 'jawaban kosong salah');
+
+// ---------- XP & streak ----------
+const st = {};
+C.addXp(st, 10, '2026-12-01'); ok(st.streak === 1 && st.xp === 10, 'streak hari pertama');
+C.addXp(st, 5, '2026-12-01'); ok(st.streak === 1 && st.daily['2026-12-01'] === 15, 'xp di hari yang sama');
+C.addXp(st, 5, '2026-12-02'); ok(st.streak === 2, 'streak lanjut');
+ok(C.streakNow(st, '2026-12-03') === 2 && C.streakNow(st, '2026-12-04') === 0, 'streak putus setelah bolong sehari');
+C.addXp(st, 5, '2026-12-05'); ok(st.streak === 1, 'streak mulai ulang');
+C.addXp(st, 1, '2027-01-02'); ok(!st.daily['2026-12-01'], 'catatan harian lama dipangkas');
+const y = {}; C.addXp(y, 1, '2026-12-31'); C.addXp(y, 1, '2027-01-01'); ok(y.streak === 2, 'streak lintas tahun');
+
+// ---------- band ----------
+ok(C.bandFromRaw(10, 10, C.L_TABLE) === 9 && C.bandFromRaw(0, 10, C.L_TABLE) === 0, 'band ujung');
+ok(C.bandFromRaw(30, 40, C.L_TABLE) === 7 && C.bandFromRaw(23, 40, C.L_TABLE) === 6 && C.bandFromRaw(33, 40, C.R_TABLE) === 7.5, 'band sesuai tabel');
+ok(C.overallBand([6.5, 6.5, 5, 7]) === 6.5, 'overall 6.25 naik ke 6.5');
+ok(C.overallBand([6.5, 6.5, 6.5, 7.5]) === 7, 'overall 6.75 naik ke 7');
+ok(C.overallBand([6, 6, 6, 6.5]) === 6, 'overall 6.125 turun ke 6');
+
+// ---------- suara ----------
+ok(C.speechMatch("I'm fine thank you", 'I am fine, thank you.') === 1, 'kontraksi disamakan');
+ok(C.speechMatch('i wake up at 5 every morning', 'I wake up at five every morning.') === 1, 'angka disamakan');
+ok(C.speechMatch('hello', 'Hello, my name is Rina.') < 0.8, 'jawaban sepotong ditolak');
+
+// ---------- analisis writing / speaking ----------
+const a = C.analyzeWriting('Some people discuss about informations.\n\nIn conclusion, it is good.');
+ok(a.errors.length === 2 && a.paragraphs === 2 && a.tips.some((t) => t.includes('kurang dari 250')), 'analisis esai');
+ok(!C.analyzeWriting("They didn't need help. Although it rained, we went.").errors.length, 'kalimat benar nggak ditandai salah');
+const sp = C.analyzeSpeaking([{ part: 1, q: 'q', text: 'Yes I do.', secs: 3 }, { part: 2, q: 'c', text: 'word '.repeat(100), secs: 60 }]);
+ok(sp.words === 103 && sp.wpm === 100 && sp.tips.length >= 2, 'analisis speaking');
+
+// ---------- parser feedback AI ----------
+const fb = C.parseFeedback('```json\n{"bands":{"TR":6.3,"CC":6,"LR":7,"GRA":"5.5"},"summary":"ok","strengths":["a"],"improve":[],"fixes":[{"from":"x","to":"y"},{"from":"","to":"z"}]}\n```', ['TR', 'CC', 'LR', 'GRA']);
+ok(fb && fb.bands.TR === 6.5 && fb.bands.GRA === 5.5 && fb.overall === 6.5 && fb.fixes.length === 1, 'parse feedback');
+ok(C.parseFeedback('bukan json', ['TR']) === null && C.parseFeedback('{"bands":{}}', ['TR']) === null, 'feedback rusak ditolak');
+ok(C.feedbackPrompt('writing', 'T', 'E').includes('"TR"') && C.feedbackPrompt('speaking', '', 'E').includes('"FC"'), 'prompt sesuai jenis');
+
+console.log(`OK: ${n} cek lolos`);
