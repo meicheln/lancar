@@ -1,7 +1,7 @@
 // node check.js : cek konten + logika inti. Keluar dengan error kalau ada yang rusak.
 const assert = require('assert');
 const C = require('./core.js');
-const { UNITS, IELTS } = require('./content.js');
+const { UNITS, IELTS, TALK } = require('./content.js');
 
 let n = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
@@ -81,5 +81,26 @@ const fb = C.parseFeedback('```json\n{"bands":{"TR":6.3,"CC":6,"LR":7,"GRA":"5.5
 ok(fb && fb.bands.TR === 6.5 && fb.bands.GRA === 5.5 && fb.overall === 6.5 && fb.fixes.length === 1, 'parse feedback');
 ok(C.parseFeedback('bukan json', ['TR']) === null && C.parseFeedback('{"bands":{}}', ['TR']) === null, 'feedback rusak ditolak');
 ok(C.feedbackPrompt('writing', 'T', 'E').includes('"TR"') && C.feedbackPrompt('speaking', '', 'E').includes('"FC"'), 'prompt sesuai jenis');
+
+// ---------- ngobrol ----------
+ok(new Set(TALK.map((s) => s.id)).size === TALK.length, 'id skenario kembar');
+TALK.forEach((sc) => {
+  ok(sc.title && sc.desc && sc.role && sc.setting && sc.opener, `skenario ${sc.id} kurang lengkap`);
+  ok(C.chatSystem(sc, 'beginner').includes(sc.role) && C.chatSystem(sc, 'beginner').includes('A2'), `prompt ${sc.id}`);
+  (sc.script || []).forEach((turn, i) => {
+    ok(turn.task && turn.reply && turn.say.length >= 2, `skenario ${sc.id} giliran ${i + 1} kurang lengkap`);
+    turn.say.forEach((s) => ok(C.bestMatch(s, turn.say) >= C.GUIDED_PASS, `contoh nggak lolos sendiri: ${s}`));
+    // contoh dari giliran lain di skenario yang sama tidak boleh ikut lolos
+    sc.script.forEach((other, j) => { if (j !== i) ok(C.bestMatch(other.say[0], turn.say) < C.GUIDED_PASS, `${sc.id}: "${other.say[0]}" ikut lolos di giliran ${i + 1}`); });
+  });
+});
+const turnOf = (id, i) => TALK.find((s) => s.id === id).script[i].say;
+ok(C.bestMatch("I'm looking for the train station", turnOf('directions', 0)) >= C.GUIDED_PASS, 'variasi wajar diterima');
+ok(C.bestMatch('can I pay by credit card', turnOf('cafe', 3)) >= C.GUIDED_PASS, 'tambahan kata diterima');
+ok(C.bestMatch('hello', turnOf('cafe', 0)) < C.GUIDED_PASS && C.bestMatch('', turnOf('cafe', 0)) === 0, 'jawaban ngawur ditolak');
+const chat = C.parseChat('{"reply":"Nice! What do you study?","translation":"Keren! Kamu belajar apa?","correction":{"better":"I am a student.","note":"Pakai am."},"suggestions":["I study biology."," ",3],"end":false}', 'I is a student');
+ok(chat && chat.correction.better === 'I am a student.' && chat.suggestions.length === 1 && chat.end === false, 'parse balasan chat');
+ok(C.parseChat('{"reply":"Good.","translation":"Bagus.","correction":{"better":"I am a student.","note":""},"suggestions":[]}', 'i am a student').correction === null, 'koreksi yang sama dengan ucapan dibuang');
+ok(C.parseChat('{"reply":"","translation":""}') === null && C.parseChat('halo') === null, 'balasan chat rusak ditolak');
 
 console.log(`OK: ${n} cek lolos`);

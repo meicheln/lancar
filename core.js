@@ -216,7 +216,41 @@ ${text}`;
     return { bands, overall: overallBand(Object.values(bands)), summary: String(o.summary || ''), strengths: list(o.strengths), improve: list(o.improve), fixes };
   }
 
+  // ---------- ngobrol ----------
+  const LEVELS = {
+    beginner: 'A2 beginner: use very simple, common words and short sentences',
+    intermediate: 'B1–B2 intermediate: use everyday vocabulary and natural sentences',
+    advanced: 'C1 advanced: speak naturally, with idioms and richer vocabulary',
+  };
+  function chatSystem(sc, level) {
+    return `You are ${sc.role}. ${sc.setting}
+You are talking with an Indonesian learner of English. Learner level: ${LEVELS[level] || LEVELS.intermediate}.
+Rules:
+- Stay in character and keep the conversation natural. Ask only one question at a time.
+- Keep every reply short (1–3 sentences, under 40 words), because it will be read aloud.
+- If the learner's last message has a grammar, vocabulary or word-order mistake, or is written in Indonesian, set "correction" to {"better": a natural English version of what they meant, "note": a short explanation in Indonesian}. If the message is already correct and natural, leave "correction" out. Never correct capitalisation or punctuation: the text comes from speech recognition.
+- "translation": your reply translated into natural Indonesian.
+- "suggestions": two short example answers the learner could say next, in English, at their level.
+- Set "end" to true only when the conversation has naturally finished.
+Reply only with JSON.`;
+  }
+  // Balasan AI → {reply, translation, correction|null, suggestions[], end}. Koreksi yang sama persis dengan ucapan dibuang.
+  function parseChat(raw, userText = '') {
+    let o;
+    try { o = JSON.parse(String(raw).replace(/^\s*```(?:json)?|```\s*$/g, '')); } catch { return null; }
+    if (!o || typeof o.reply !== 'string' || !o.reply.trim()) return null;
+    const c = o.correction;
+    const better = c && typeof c.better === 'string' ? c.better.trim() : '';
+    const correction = better && norm(better) !== norm(userText) ? { better, note: String(c.note || '').trim() } : null;
+    const suggestions = Array.isArray(o.suggestions) ? o.suggestions.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()).slice(0, 3) : [];
+    return { reply: o.reply.trim(), translation: String(o.translation || '').trim(), correction, suggestions, end: o.end === true };
+  }
+  // Mode terpandu: ucapan dianggap benar kalau ≥70% kata salah satu contoh kebilang.
+  const GUIDED_PASS = 0.7;
+  const bestMatch = (said, options) => Math.max(0, ...options.map((o) => speechMatch(said, o)));
+
   return {
+    LEVELS, chatSystem, parseChat, GUIDED_PASS, bestMatch,
     shuffle, pick, esc, norm, words, speechMatch, dayStr, dayDiff, addXp, streakNow,
     sentenceItem, fillItem, buildLesson, itemFromRef, refKey, tilesCorrect,
     L_TABLE, R_TABLE, bandFromRaw, overallBand, textCorrect, isCorrect, countWords,

@@ -1,7 +1,7 @@
 /* Lancar: UI. content.js dan core.js harus dimuat duluan. */
 (function () {
   const C = Core;
-  const { UNITS, IELTS } = LANCAR_CONTENT;
+  const { UNITS, IELTS, TALK } = LANCAR_CONTENT;
   const esc = C.esc;
   const KEY = 'lancar.v1';
   const GEMINI_MODEL = 'gemini-2.5-flash';
@@ -13,7 +13,7 @@
   const OFFS = [0, 46, 70, 46, 0, -46, -70, -46];
 
   // ---------- data tersimpan ----------
-  const fresh = () => ({ xp: 0, streak: 0, lastDay: null, daily: {}, done: {}, mistakes: [], goal: 30, ielts: [], key: '', draft: '', wPrompt: null });
+  const fresh = () => ({ xp: 0, streak: 0, lastDay: null, daily: {}, done: {}, mistakes: [], goal: 30, ielts: [], key: '', draft: '', wPrompt: null, level: 'intermediate', autoTalk: true });
   let st = fresh();
   try { st = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* private mode: jalan tanpa simpan */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* idem */ } };
@@ -35,6 +35,8 @@
     learn: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="5" r="2.2"/><circle cx="18" cy="12" r="2.2"/><circle cx="6" cy="19" r="2.2"/><path d="M8.2 5.5c5.8.4 7.8 2 7.8 4.3M16 14.2c0 2.3-2 3.9-7.8 4.3"/></svg>',
     review: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg>',
     target: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>',
+    chat: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5" stroke-linecap="round"/></svg>',
+    send: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg>',
   };
 
   // ---------- suara ----------
@@ -48,22 +50,35 @@
     const hint = who === 'M' ? /\bmale|david|mark|guy|george|james|ryan|daniel|christopher|eric/i : who === 'W' ? /female|zira|samantha|aria|jenny|susan|hazel|libby|sonia|michelle/i : null;
     return (hint && voices.find((v) => hint.test(v.name) && !(who === 'M' && /female/i.test(v.name)))) || voices[who === 'M' && voices.length > 1 ? 1 : 0];
   };
+  // Resolve true kalau selesai diucapkan tanpa disela ucapan lain (dipakai mode lisan otomatis).
+  let sayToken = 0;
   function say(lines, rate = 1) {
-    if (!HAS_TTS || !lines) return;
-    speechSynthesis.cancel();
-    const list = typeof lines === 'string' ? [['', lines]] : lines;
-    for (const [who, text] of list) {
-      // Chrome suka motong ucapan panjang, jadi dipecah per kalimat.
-      for (const part of text.split(/(?<=[.!?])\s+/)) {
-        const u = new SpeechSynthesisUtterance(part);
-        u.lang = 'en-US';
-        u.rate = rate;
-        const v = voiceFor(who);
-        if (v) u.voice = v;
-        u.pitch = who === 'M' ? 0.9 : who === 'W' ? 1.1 : 1;
-        speechSynthesis.speak(u);
+    const my = ++sayToken;
+    return new Promise((resolve) => {
+      if (!HAS_TTS || !lines) return resolve(false);
+      speechSynthesis.cancel();
+      const list = typeof lines === 'string' ? [['', lines]] : lines;
+      let last = null;
+      let chars = 0;
+      for (const [who, text] of list) {
+        // Chrome suka motong ucapan panjang, jadi dipecah per kalimat.
+        for (const part of text.split(/(?<=[.!?])\s+/)) {
+          const u = new SpeechSynthesisUtterance(part);
+          u.lang = 'en-US';
+          u.rate = rate;
+          const v = voiceFor(who);
+          if (v) u.voice = v;
+          u.pitch = who === 'M' ? 0.9 : who === 'W' ? 1.1 : 1;
+          speechSynthesis.speak(u);
+          last = u;
+          chars += part.length;
+        }
       }
-    }
+      if (!last) return resolve(false);
+      // onend kadang nggak pernah datang di Chrome, jadi ada batas waktu cadangan.
+      const backup = setTimeout(() => resolve(my === sayToken), 4000 + (chars * 110) / rate);
+      last.onend = last.onerror = () => { clearTimeout(backup); resolve(my === sayToken); };
+    });
   }
 
   const MIC_ERR = {
@@ -73,11 +88,11 @@
     'no-speech': 'Nggak kedengeran apa-apa. Coba lagi lebih dekat ke mic.',
     'audio-capture': 'Mic nggak ketemu.',
   };
-  function recognize({ continuous = false, onText, onEnd, onError }) {
+  function recognize({ continuous = false, interim = continuous, onText, onEnd, onError }) {
     const r = new SR();
     r.lang = 'en-US';
     r.continuous = continuous;
-    r.interimResults = continuous;
+    r.interimResults = interim;
     r.maxAlternatives = 3;
     let final = '';
     let alive = true;
@@ -107,6 +122,7 @@
   function stopAll() {
     clearInterval(timer);
     timer = null;
+    sayToken++;
     if (HAS_TTS) speechSynthesis.cancel();
     const r = ui.rec;
     ui.rec = null; // onEnd yang telat bakal lihat ini dan diam
@@ -145,11 +161,12 @@
     stopAll();
     run = null;
     grp = null;
+    ui.talk = null;
     ui.tab = tab;
-    const body = tab === 'learn' ? learnTab() : tab === 'review' ? reviewTab() : ieltsTab();
+    const body = { learn: learnTab, review: reviewTab, talk: talkTab, ielts: ieltsTab }[tab]();
     const t = (id, label, icon) => `<button class="tab ${tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${icon}<span>${label}</span></button>`;
     $app.innerHTML = `<div class="home">${header()}<main class="tabbody">${body}</main>
-      <nav class="tabs">${t('learn', 'Belajar', I.learn)}${t('review', 'Ulang', I.review)}${t('ielts', 'IELTS', I.target)}</nav></div>`;
+      <nav class="tabs">${t('learn', 'Belajar', I.learn)}${t('review', 'Ulang', I.review)}${t('talk', 'Ngobrol', I.chat)}${t('ielts', 'IELTS', I.target)}</nav></div>`;
     if (tab === 'learn' && ui.scroll) {
       const cur = $app.querySelector('.node.current');
       if (cur) cur.scrollIntoView({ block: 'center' });
@@ -531,15 +548,11 @@
       ${fb.fixes.length ? `<h4>Perbaikan kalimat</h4><ul class="fixes">${fb.fixes.map((f) => `<li><s lang="en">${esc(f.from)}</s><span lang="en">${esc(f.to)}</span>${f.why ? `<small>${esc(f.why)}</small>` : ''}</li>`).join('')}</ul>` : ''}
       <p class="fine">${note ? esc(note) + ' ' : ''}Penilaian AI bisa meleset. Pakai sebagai arah latihan, bukan skor pasti.</p>`;
   }
-  async function askGemini(prompt) {
+  async function callGemini(payload) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': st.key },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        // 2.5 "mikir" dulu dan itu makan jatah keluaran, jadi batasnya dibuat longgar.
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 8192 },
-      }),
+      body: JSON.stringify(payload),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(`Gemini nolak (${r.status}): ${d?.error?.message || 'tanpa pesan'}`);
@@ -547,13 +560,17 @@
     if (!text) throw new Error(`Gemini balik kosong (${d?.candidates?.[0]?.finishReason || 'tanpa alasan'}).`);
     return text;
   }
+  // Penilaian: 2.5 "mikir" dulu dan itu makan jatah keluaran, jadi batasnya dibuat longgar.
+  const askGemini = (prompt) => callGemini({
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 8192 },
+  });
   async function runAi(kind, task, text, keys, bandKey, note) {
     const box = () => $app.querySelector('#ai');
     try {
       const fb = C.parseFeedback(await askGemini(C.feedbackPrompt(kind, task, text)), keys);
       if (!fb) throw new Error('Format jawaban Gemini nggak kebaca.');
-      st.ielts = [...st.ielts, { t: Date.now(), [bandKey]: fb.overall }].slice(-60);
-      save();
+      if (bandKey) { st.ielts = [...st.ielts, { t: Date.now(), [bandKey]: fb.overall }].slice(-60); save(); }
       if (box()) box().innerHTML = aiHtml(fb, keys, note);
     } catch (e) {
       ui.aiRetry = () => { if (box()) box().innerHTML = '<h3>Feedback AI</h3><p class="fine">Lagi dinilai Gemini…</p>'; runAi(kind, task, text, keys, bandKey, note); };
@@ -695,6 +712,194 @@
     if (st.key) runAi('speaking', '', test, ['FC', 'LR', 'GRA'], 'S', 'Pronunciation tidak dinilai karena cuma dari transkrip.');
   }
 
+  // ---------- ngobrol ----------
+  const LEVEL_LABEL = { beginner: 'Pemula', intermediate: 'Menengah', advanced: 'Mahir' };
+  const CHAT_SCHEMA = {
+    type: 'OBJECT',
+    properties: {
+      reply: { type: 'STRING' },
+      translation: { type: 'STRING' },
+      correction: { type: 'OBJECT', properties: { better: { type: 'STRING' }, note: { type: 'STRING' } } },
+      suggestions: { type: 'ARRAY', items: { type: 'STRING' } },
+      end: { type: 'BOOLEAN' },
+    },
+    required: ['reply', 'translation', 'suggestions'],
+  };
+  const talkRate = () => (st.level === 'beginner' ? 0.85 : 1);
+  function talkTab() {
+    const lv = Object.entries(LEVEL_LABEL).map(([k, v]) => `<button class="chip ${st.level === k ? 'on' : ''}" data-act="level" data-lv="${k}" aria-pressed="${st.level === k}">${v}</button>`).join('');
+    return `<section class="card">
+        <h2>Ngobrol</h2>
+        <p><b>Terpandu</b>: tiap giliran ada tugas dan ucapanmu dicocokkan, jalan tanpa AI. <b>Ngobrol AI</b>: bebas ngobrol pakai suara, tiap kalimat dikoreksi. Butuh API key Gemini.</p>
+        <div class="seg" role="group" aria-label="Level bahasa">${lv}</div>
+        ${SR ? '' : '<p class="fine warn">Browser ini nggak punya pengenal suara. Pakai Chrome biar bisa ngomong. Di sini kamu masih bisa ngetik.</p>'}
+      </section>
+      ${TALK.map((sc) => `<section class="card scen">
+        <h3>${esc(sc.title)}</h3><p>${esc(sc.desc)}</p>
+        <div class="row">${sc.script ? `<button class="btn" data-act="talk" data-id="${sc.id}" data-mode="guided">Terpandu</button>` : ''}<button class="btn primary" data-act="talk" data-id="${sc.id}" data-mode="ai">Ngobrol AI</button></div>
+      </section>`).join('')}`;
+  }
+  function startTalk(id, mode) {
+    const sc = TALK.find((x) => x.id === id);
+    if (mode === 'ai' && !st.key) { toast('Isi API key Gemini dulu di Pengaturan.'); return settings(); }
+    stopAll();
+    ui.talk = { sc, mode, msgs: [{ who: 'ai', text: sc.opener }], i: 0, good: 0, tries: 0, hint: false, busy: false, ended: false, suggestions: [], corrections: [], err: '', retry: false };
+    renderTalk();
+    speakThenListen(sc.opener);
+  }
+  // Mode lisan otomatis: begitu lawan bicara selesai ngomong, mic langsung nyala.
+  async function speakThenListen(text) {
+    const t = ui.talk;
+    const fresh = await say(text, talkRate());
+    if (fresh && t === ui.talk && st.autoTalk && SR && !t.ended && !t.busy && !ui.rec) talkMic();
+  }
+  function renderTalk() {
+    const t = ui.talk;
+    const turn = t.mode === 'guided' && !t.ended ? t.sc.script[t.i] : null;
+    const bubble = (m, i) => (m.who === 'ai'
+      ? `<div class="bubble ai"><p lang="en">${esc(m.text)}</p>
+          <div class="bub-tools">${HAS_TTS ? `<button data-act="talk-say" data-i="${i}" aria-label="Putar lagi">${I.speaker}</button>` : ''}${m.tr ? `<button class="link" data-act="talk-tr" data-i="${i}">${m.showTr ? 'Tutup terjemahan' : 'Terjemahan'}</button>` : ''}</div>
+          ${m.showTr ? `<p class="tr">${esc(m.tr)}</p>` : ''}</div>`
+      : `<div class="bubble me ${m.skipped ? 'skip' : m.ok === true ? 'hit' : m.ok === false ? 'miss' : ''}"><p lang="en">${esc(m.text)}</p></div>
+        ${m.corr ? `<div class="corr"><b>Lebih natural:</b> <span lang="en">${esc(m.corr.better)}</span>${m.corr.note ? `<small>${esc(m.corr.note)}</small>` : ''}</div>` : ''}`);
+    const task = turn ? `<div class="task-card"><p><b>Tugasmu:</b> ${esc(turn.task)}</p>
+        ${t.hint ? `<p class="hint">Contoh: <span lang="en">${esc(turn.say[0])}</span>${HAS_TTS ? ' <button class="link" data-act="talk-hint-say">Dengar</button>' : ''}</p>` : ''}
+        <div class="row">${t.hint ? '' : '<button class="link" data-act="talk-hint">Lihat contoh</button>'}${t.tries ? '<button class="link" data-act="talk-skip">Lewati</button>' : ''}</div></div>` : '';
+    const sugs = t.mode === 'ai' && t.suggestions.length && !t.ended
+      ? `<div class="sugs" aria-label="Contoh jawaban">${t.suggestions.map((s, i) => `<button class="chip" lang="en" data-act="talk-sug" data-i="${i}">${esc(s)}</button>`).join('')}</div>` : '';
+    const bar = t.ended
+      ? '<button class="btn primary wide" data-act="talk-end">Lihat hasil</button>'
+      : `${task}${sugs}${t.err ? `<p class="talk-err" role="status">${esc(t.err)}${t.retry ? ' <button class="link" data-act="talk-retry">Coba lagi</button>' : ''}</p>` : ''}
+        <div class="inputrow">
+          ${SR ? `<button class="mic-sm ${ui.rec ? 'rec' : ''}" data-act="talk-mic" aria-label="${ui.rec ? 'Stop' : 'Bicara'}">${I.mic}</button>` : ''}
+          <input id="talk-in" lang="en" autocomplete="off" spellcheck="false" placeholder="${ui.rec ? 'Mendengarkan…' : SR ? 'Ngomong atau ketik…' : 'Ketik jawabanmu…'}" aria-label="Jawabanmu" ${t.busy ? 'disabled' : ''}>
+          <button class="send" data-act="talk-send" aria-label="Kirim" ${t.busy ? 'disabled' : ''}>${I.send}</button>
+        </div>
+        ${SR && HAS_TTS ? `<label class="auto"><input type="checkbox" id="auto-talk" ${st.autoTalk ? 'checked' : ''}> Mode lisan otomatis: mic nyala sendiri habis lawan bicara ngomong</label>` : ''}`;
+    const sub = t.mode === 'ai' ? `Ngobrol AI · ${LEVEL_LABEL[st.level]}` : `Terpandu · ${Math.min(t.i + 1, t.sc.script.length)}/${t.sc.script.length}`;
+    $app.innerHTML = `<div class="screen chat">
+      <header class="lbar"><button class="icon-btn" data-act="talk-quit" aria-label="Keluar">${I.x}</button>
+        <div class="gtitle">${esc(t.sc.title)}<small>${sub}</small></div>
+        ${t.mode === 'ai' && !t.ended ? '<button class="chip" data-act="talk-end">Selesai</button>' : '<span></span>'}</header>
+      <section class="msgs">${t.msgs.map(bubble).join('')}${t.busy ? '<div class="bubble ai typing" role="status" aria-label="Lagi ngetik"><i></i><i></i><i></i></div>' : ''}</section>
+      <footer class="talkbar">${bar}</footer></div>`;
+    window.scrollTo(0, document.body.scrollHeight);
+  }
+  function talkMic() {
+    const t = ui.talk;
+    if (!SR || !t || t.busy || t.ended) return;
+    if (ui.rec) { ui.rec.stop(); return; }
+    sayToken++;
+    if (HAS_TTS) speechSynthesis.cancel();
+    t.err = '';
+    const h = recognize({
+      interim: true,
+      onText: (final, interim) => { const el = $app.querySelector('#talk-in'); if (el && ui.rec === h) el.value = `${final} ${interim}`.trim(); },
+      onError: (err) => { t.err = err === 'no-speech' ? 'Nggak kedengeran apa-apa. Ketuk mic buat ngomong.' : MIC_ERR[err] || `Mic error: ${err}`; },
+      onEnd: (final) => {
+        if (ui.rec !== h) return;
+        ui.rec = null;
+        if (final) talkAnswer(final); else renderTalk();
+      },
+    });
+    ui.rec = h;
+    renderTalk();
+  }
+  function talkAnswer(text) {
+    const t = ui.talk;
+    text = String(text || '').trim();
+    if (!t || !text || t.busy || t.ended) return;
+    if (ui.rec) { const r = ui.rec; ui.rec = null; r.stop(); }
+    if (t.mode === 'guided') return guidedAnswer(text);
+    t.msgs.push({ who: 'me', text });
+    t.suggestions = [];
+    replyChat();
+  }
+  async function replyChat() {
+    const t = ui.talk;
+    Object.assign(t, { busy: true, err: '', retry: false });
+    renderTalk();
+    try {
+      const contents = [{ role: 'user', parts: [{ text: '(The conversation starts. Greet the learner.)' }] }];
+      for (const m of t.msgs) {
+        const role = m.who === 'ai' ? 'model' : 'user';
+        const last = contents[contents.length - 1];
+        if (last.role === role) last.parts[0].text += '\n' + m.text; else contents.push({ role, parts: [{ text: m.text }] });
+      }
+      const raw = await callGemini({
+        systemInstruction: { parts: [{ text: C.chatSystem(t.sc, st.level) }] },
+        contents,
+        // thinkingBudget 0: tanpa "mikir" biar balasan cepat; ini percakapan, bukan penilaian.
+        generationConfig: { responseMimeType: 'application/json', responseSchema: CHAT_SCHEMA, temperature: 0.7, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } },
+      });
+      if (t !== ui.talk) return;
+      const me = [...t.msgs].reverse().find((m) => m.who === 'me');
+      const r = C.parseChat(raw, me ? me.text : '');
+      if (!r) throw new Error('Balasan AI nggak kebaca.');
+      if (r.correction && me) { me.corr = r.correction; t.corrections.push({ from: me.text, to: r.correction.better, why: r.correction.note }); }
+      t.msgs.push({ who: 'ai', text: r.reply, tr: r.translation });
+      Object.assign(t, { suggestions: r.suggestions, ended: r.end, busy: false });
+      renderTalk();
+      speakThenListen(r.reply);
+    } catch (e) {
+      if (t !== ui.talk) return;
+      Object.assign(t, { busy: false, err: e.message, retry: true });
+      renderTalk();
+    }
+  }
+  function guidedAnswer(text) {
+    const t = ui.talk;
+    const turn = t.sc.script[t.i];
+    const ok = C.bestMatch(text, turn.say) >= C.GUIDED_PASS;
+    t.msgs.push({ who: 'me', text, ok });
+    if (!ok) {
+      Object.assign(t, { tries: t.tries + 1, hint: true, err: 'Belum pas. Coba ucapkan lagi, contohnya ada di atas.' });
+      return renderTalk();
+    }
+    if (!t.tries) t.good++;
+    nextGuided();
+  }
+  function nextGuided() {
+    const t = ui.talk;
+    const reply = t.sc.script[t.i].reply;
+    Object.assign(t, { i: t.i + 1, hint: false, tries: 0, err: '' });
+    t.msgs.push({ who: 'ai', text: reply });
+    t.ended = t.i >= t.sc.script.length;
+    renderTalk();
+    speakThenListen(reply);
+  }
+  function endTalk() {
+    const t = ui.talk;
+    stopAll();
+    const mine = t.msgs.filter((m) => m.who === 'me' && !m.skipped);
+    if (!mine.length) return home('talk');
+    const earned = t.mode === 'guided' ? (t.ended ? 10 : 0) : mine.length >= 3 ? 10 : 0;
+    if (earned) { C.addXp(st, earned, C.dayStr()); save(); }
+    const n = t.sc.script ? t.sc.script.length : 0;
+    const facts = t.mode === 'guided'
+      ? [['Langsung pas', `${t.good}/${n}`], ['Giliran selesai', `${Math.min(t.i, n)}/${n}`]]
+      : [['Kalimatmu', mine.length], ['Dikoreksi', t.corrections.length]];
+    const corr = t.corrections.length
+      ? `<h4>Koreksi selama ngobrol</h4><ul class="fixes">${t.corrections.map((f) => `<li><s lang="en">${esc(f.from)}</s><span lang="en">${esc(f.to)}</span>${f.why ? `<small>${esc(f.why)}</small>` : ''}</li>`).join('')}</ul>`
+      : t.mode === 'ai' ? '<p>Nggak ada kalimat yang perlu dikoreksi.</p>' : '';
+    const wantAi = t.mode === 'ai' && mine.length >= 2 && st.key;
+    const transcript = t.msgs.map((m) => `${m.who === 'ai' ? 'Partner' : 'Learner'}: ${m.text}`).join('\n');
+    $app.innerHTML = `<div class="screen result">
+      <header class="lbar"><button class="icon-btn" data-act="home-talk" aria-label="Tutup">${I.x}</button><div class="gtitle">Hasil ngobrol<small>${esc(t.sc.title)}${earned ? ` · +${earned} XP` : ''}</small></div><span></span></header>
+      <section class="gbody">
+        <section class="card fb-card"><h3>Ringkasan</h3>
+          <div class="facts">${facts.map(([k, v]) => `<div><b>${esc(v)}</b><small>${k}</small></div>`).join('')}</div>
+          ${corr}
+          ${earned ? '' : `<p class="fine">${t.mode === 'ai' ? 'XP didapat kalau kamu ngomong minimal 3 kalimat.' : 'XP didapat kalau semua giliran selesai.'}</p>`}</section>
+        ${wantAi ? '<section class="card fb-card" id="ai"><h3>Feedback AI</h3><p class="fine">Lagi dinilai Gemini…</p></section>' : ''}
+        <details class="script"><summary>Transkrip</summary>${t.msgs.map((m) => `<p><b>${m.who === 'ai' ? 'Lawan bicara' : 'Kamu'}:</b> <span lang="en">${esc(m.text)}</span></p>`).join('')}</details>
+      </section>
+      <footer class="foot"><button class="btn primary wide" data-act="talk" data-id="${t.sc.id}" data-mode="${t.mode}">Ulangi</button><button class="btn wide" data-act="home-talk">Kembali</button></footer></div>`;
+    ui.talk = null;
+    window.scrollTo(0, 0);
+    if (wantAi) runAi('speaking', '', transcript, ['FC', 'LR', 'GRA'], null, 'Dinilai dari transkrip obrolan; pronunciation tidak dinilai.');
+  }
+
   // ---------- pengaturan ----------
   function settings() {
     stopAll();
@@ -752,6 +957,20 @@
     'key-save': () => { st.key = $app.querySelector('#key').value.trim(); save(); toast(st.key ? 'Key disimpan.' : 'Key dikosongkan.'); settings(); },
     'key-del': () => { st.key = ''; save(); toast('Key dihapus.'); settings(); },
     'ai-retry': () => ui.aiRetry && ui.aiRetry(),
+    level: (el) => { st.level = el.dataset.lv; save(); home('talk'); },
+    talk: (el) => startTalk(el.dataset.id, el.dataset.mode),
+    'home-talk': () => home('talk'),
+    'talk-mic': () => talkMic(),
+    'talk-send': () => { const el = $app.querySelector('#talk-in'); if (el) talkAnswer(el.value); },
+    'talk-say': (el) => say(ui.talk.msgs[+el.dataset.i].text, talkRate()),
+    'talk-tr': (el) => { const m = ui.talk.msgs[+el.dataset.i]; m.showTr = !m.showTr; renderTalk(); },
+    'talk-sug': (el) => { const s = ui.talk.suggestions[+el.dataset.i]; const inp = $app.querySelector('#talk-in'); if (inp) inp.value = s; say(s, talkRate()); },
+    'talk-hint': () => { ui.talk.hint = true; renderTalk(); },
+    'talk-hint-say': () => say(ui.talk.sc.script[ui.talk.i].say[0], talkRate()),
+    'talk-skip': () => { const t = ui.talk; t.msgs.push({ who: 'me', text: t.sc.script[t.i].say[0], skipped: true }); nextGuided(); },
+    'talk-retry': () => replyChat(),
+    'talk-end': () => endTalk(),
+    'talk-quit': () => { const t = ui.talk; if (t.ended || !t.msgs.some((m) => m.who === 'me') || confirm('Keluar? Obrolan ini nggak disimpan.')) home('talk'); },
   };
   $app.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
@@ -763,7 +982,11 @@
     save();
     $app.querySelector('#wc').textContent = C.countWords(st.draft);
   });
+  $app.addEventListener('change', (e) => {
+    if (e.target.id === 'auto-talk') { st.autoTalk = e.target.checked; save(); }
+  });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.id === 'talk-in') { e.preventDefault(); ACT['talk-send'](); return; }
     if (!run || e.target.matches('input, textarea')) return;
     if (e.key === 'Enter' && !e.target.closest('button')) {
       const b = $app.querySelector('#nextBtn') || $app.querySelector('#checkBtn:not([disabled])');

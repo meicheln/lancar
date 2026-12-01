@@ -362,6 +362,262 @@ var LANCAR_CONTENT = (function () {
         },
       ],
     },
+    // Unit 8 dst. ditambahkan di belakang supaya progres lama (disimpan per nomor unit) tetap cocok.
+    {
+      title: 'Jalan-jalan',
+      note: 'Minta tolong dengan sopan: <b>Could you...?</b> / <b>Can I...?</b> / <b>I would like...</b>. Arah: <i>go straight, turn left/right, opposite, next to</i>. Harga: <b>How much is...?</b> Terlalu = <b>too</b> + kata sifat, cukup = kata sifat + <b>enough</b>.',
+      lessons: [
+        {
+          title: 'Tanya arah',
+          s: [
+            ['Excuse me, where is the train station?', 'Permisi, di mana stasiun kereta?'],
+            ['Go straight and turn left at the bank.', 'Jalan lurus lalu belok kiri di bank.'],
+            ['The museum is opposite the park.', 'Museumnya ada di seberang taman.'],
+            ['Is it far from here?', 'Apakah jauh dari sini?'],
+            ['It takes about ten minutes on foot.', 'Sekitar sepuluh menit jalan kaki.'],
+          ],
+          v: [['straight', 'lurus'], ['turn left', 'belok kiri'], ['opposite', 'di seberang'], ['far', 'jauh'], ['on foot', 'jalan kaki']],
+          f: [
+            ['Could you tell me where the bus stop ___?', ['is', 'are', 'be'], 0, "Pertanyaan tidak langsung: 'where the bus stop is', subjek dulu baru kata kerja. Subjeknya tunggal → is."],
+            ['How ___ is the ticket? — Fifty thousand rupiah.', ['much', 'many', 'long'], 0, 'Menanyakan harga → How much.'],
+          ],
+        },
+        {
+          title: 'Bandara & hotel',
+          s: [
+            ['I would like to check in, please.', 'Saya mau check-in.'],
+            ['Can I see your passport?', 'Boleh saya lihat paspor Anda?'],
+            ['My flight leaves at six in the morning.', 'Pesawat saya berangkat jam enam pagi.'],
+            ['Is breakfast included in the price?', 'Apakah sarapan sudah termasuk dalam harga?'],
+            ['I booked a room for two nights.', 'Saya memesan kamar untuk dua malam.'],
+          ],
+          v: [['passport', 'paspor'], ['flight', 'penerbangan'], ['included', 'termasuk'], ['book a room', 'memesan kamar'], ['luggage', 'bagasi']],
+          f: [
+            ['I ___ like a window seat, please.', ['would', 'will', 'am'], 0, "'I would like' = permintaan sopan (saya ingin...)."],
+            ['Our flight was delayed ___ two hours.', ['by', 'since', 'at'], 0, "'Delayed by two hours' = terlambat dua jam. 'Since' butuh titik waktu."],
+          ],
+        },
+        {
+          title: 'Belanja',
+          s: [
+            ['How much is this shirt?', 'Berapa harga kemeja ini?'],
+            ['Do you have it in a smaller size?', 'Apakah ada ukuran yang lebih kecil?'],
+            ['Can I pay by card?', 'Bisa bayar pakai kartu?'],
+            ['That is too expensive for me.', 'Itu terlalu mahal buat saya.'],
+            ['I will take the blue one.', 'Saya ambil yang biru.'],
+          ],
+          v: [['shirt', 'kemeja'], ['size', 'ukuran'], ['expensive', 'mahal'], ['cheap', 'murah'], ['pay', 'membayar']],
+          f: [
+            ["These shoes are ___ expensive. I can't buy them.", ['too', 'enough', 'very much'], 0, "'Too' + kata sifat = terlalu (sampai jadi masalah)."],
+            ['Is this jacket big ___ for you?', ['enough', 'too', 'very'], 0, "'Enough' ditaruh SETELAH kata sifat: big enough."],
+          ],
+        },
+      ],
+    },
+    {
+      title: 'Kesehatan & tubuh',
+      note: 'Keluhan: <b>I have a headache / a fever / a sore throat</b>. Sudah berapa lama: <b>for</b> + durasi, <b>since</b> + titik waktu. Saran pakai <b>should</b>: <i>You should rest.</i> Kalimat pasif sering muncul di teks medis: <i>Blood is pumped by the heart.</i>',
+      lessons: [
+        {
+          title: 'Ke dokter',
+          s: [
+            ['I have a headache and a fever.', 'Saya sakit kepala dan demam.'],
+            ['How long have you felt like this?', 'Sudah berapa lama kamu merasa begini?'],
+            ['My throat hurts when I swallow.', 'Tenggorokan saya sakit saat menelan.'],
+            ['You should take this medicine twice a day.', 'Kamu sebaiknya minum obat ini dua kali sehari.'],
+            ['Please get some rest and drink water.', 'Tolong istirahat dan minum air.'],
+          ],
+          v: [['headache', 'sakit kepala'], ['fever', 'demam'], ['throat', 'tenggorokan'], ['medicine', 'obat'], ['swallow', 'menelan']],
+          f: [
+            ['I have had this cough ___ three days.', ['for', 'since', 'from'], 0, 'Durasi (three days) → for.'],
+            ['You ___ see a doctor if the pain gets worse.', ['should', "shouldn't", 'must not'], 0, 'Memberi saran → should.'],
+          ],
+        },
+        {
+          title: 'Tubuh & alat medis',
+          s: [
+            ['The heart pumps blood through the body.', 'Jantung memompa darah ke seluruh tubuh.'],
+            ['The nurse measured my blood pressure.', 'Perawat mengukur tekanan darah saya.'],
+            ['An X-ray shows the bones inside the body.', 'Rontgen memperlihatkan tulang di dalam tubuh.'],
+            ['This sensor records the heart rate.', 'Sensor ini merekam detak jantung.'],
+            ['The patient needs a blood test.', 'Pasien itu perlu tes darah.'],
+          ],
+          v: [['heart', 'jantung'], ['blood pressure', 'tekanan darah'], ['bone', 'tulang'], ['nurse', 'perawat'], ['heart rate', 'detak jantung']],
+          f: [
+            ['The doctor listened to my heart ___ a stethoscope.', ['with', 'by', 'from'], 0, 'Alat yang dipakai → with.'],
+            ['Blood ___ through the body by the heart.', ['is pumped', 'pumps', 'pumping'], 0, 'Darahnya dipompa (pasif): is + V3 (pumped).'],
+          ],
+        },
+        {
+          title: 'Hidup sehat',
+          s: [
+            ['Regular exercise keeps your heart healthy.', 'Olahraga teratur menjaga jantungmu tetap sehat.'],
+            ['I am trying to eat less sugar.', 'Saya sedang berusaha makan lebih sedikit gula.'],
+            ['Adults need seven to nine hours of sleep.', 'Orang dewasa butuh tujuh sampai sembilan jam tidur.'],
+            ['Smoking is bad for your lungs.', 'Merokok buruk untuk paru-parumu.'],
+            ['She walks ten thousand steps every day.', 'Dia berjalan sepuluh ribu langkah setiap hari.', ['Every day she walks ten thousand steps']],
+          ],
+          v: [['healthy', 'sehat'], ['sugar', 'gula'], ['lungs', 'paru-paru'], ['adult', 'orang dewasa'], ['step', 'langkah']],
+          f: [
+            ['You should eat ___ fast food.', ['less', 'fewer', 'many'], 0, "'Fast food' tidak bisa dihitung → less. 'Fewer' untuk benda yang bisa dihitung."],
+            ['There are ___ calories in water.', ['no', 'any', 'none'], 0, "'There are no...' = tidak ada. 'Any' butuh kalimat negatif, 'none' tidak diikuti kata benda."],
+          ],
+        },
+      ],
+    },
+    {
+      title: 'Kerja & wawancara',
+      note: 'Pengalaman tanpa waktu spesifik pakai <b>present perfect</b> (<i>I have worked on a sensor project</i>). Kejadian dengan waktu jelas pakai <b>past simple</b> (<i>Last year I led a team</i>). Frasa tetap: <b>interested in</b>, <b>responsible for</b>, <b>look forward to + V-ing</b>.',
+      lessons: [
+        {
+          title: 'Perkenalan diri',
+          s: [
+            ['I am a biomedical engineering student.', 'Saya mahasiswa teknik biomedis.'],
+            ['I am interested in medical devices.', 'Saya tertarik pada alat kesehatan.'],
+            ['I have worked on a sensor project.', 'Saya pernah mengerjakan proyek sensor.'],
+            ['My strength is solving problems.', 'Kelebihan saya adalah memecahkan masalah.'],
+            ['I would like to learn from your team.', 'Saya ingin belajar dari tim Anda.'],
+          ],
+          v: [['interested in', 'tertarik pada'], ['device', 'alat'], ['strength', 'kelebihan'], ['weakness', 'kekurangan'], ['team', 'tim']],
+          f: [
+            ['I am interested ___ biomedical research.', ['in', 'on', 'at'], 0, 'Frasa tetap: interested in.'],
+            ['I ___ three projects since 2024.', ['have completed', 'completed', 'complete'], 0, "'Since 2024' sampai sekarang → present perfect."],
+          ],
+        },
+        {
+          title: 'Cerita pengalaman',
+          s: [
+            ['Last year I led a team of five students.', 'Tahun lalu saya memimpin tim berisi lima mahasiswa.', ['I led a team of five students last year']],
+            ['We designed a low-cost heart rate monitor.', 'Kami merancang monitor detak jantung berbiaya rendah.'],
+            ['I learned how to work under pressure.', 'Saya belajar cara bekerja di bawah tekanan.'],
+            ['The project won second place.', 'Proyek itu meraih juara kedua.'],
+            ['I am responsible for testing the prototype.', 'Saya bertanggung jawab untuk menguji prototipe.'],
+          ],
+          v: [['led', 'memimpin (lampau)'], ['designed', 'merancang (lampau)'], ['pressure', 'tekanan'], ['responsible for', 'bertanggung jawab atas'], ['prototype', 'prototipe']],
+          f: [
+            ['I am responsible ___ managing the budget.', ['for', 'of', 'to'], 0, 'Frasa tetap: responsible for + V-ing.'],
+            ['In 2025, our team ___ a national competition.', ['won', 'has won', 'wins'], 0, "Waktu spesifik di masa lalu (in 2025) → past simple, bukan present perfect."],
+          ],
+        },
+        {
+          title: 'Email & rapat',
+          s: [
+            ['Thank you for your quick reply.', 'Terima kasih atas balasan cepat Anda.'],
+            ['I am writing to ask about the internship.', 'Saya menulis untuk menanyakan tentang magang.'],
+            ['Could we schedule a meeting next week?', 'Bisakah kita menjadwalkan rapat minggu depan?'],
+            ['Please find the attached file.', 'Silakan lihat file terlampir.'],
+            ['I look forward to hearing from you.', 'Saya menantikan kabar dari Anda.'],
+          ],
+          v: [['reply', 'balasan'], ['internship', 'magang'], ['schedule', 'menjadwalkan'], ['attached', 'terlampir'], ['deadline', 'tenggat']],
+          f: [
+            ['I look forward to ___ from you.', ['hearing', 'hear', 'heard'], 0, "'Look forward to' diikuti V-ing: hearing."],
+            ['Could you send me the report ___ Friday?', ['by', 'until', 'since'], 0, "'By Friday' = paling lambat hari Jumat."],
+          ],
+        },
+      ],
+    },
+    {
+      title: 'Pasif & kata orang',
+      note: 'Kalimat pasif = <b>be + V3</b>, dipakai saat pelakunya tidak penting: <i>The lab is cleaned every day. The bridge was built in 1990.</i> Reported speech: ucapan orang mundur satu tense: <i>"I am tired" → She said she was tired.</i> <b>Tell</b> diikuti orang (told me), <b>say</b> tidak (said that).',
+      lessons: [
+        {
+          title: 'Pasif sekarang',
+          s: [
+            ['English is spoken in many countries.', 'Bahasa Inggris digunakan di banyak negara.'],
+            ['The lab is cleaned every morning.', 'Lab dibersihkan setiap pagi.'],
+            ['These samples are stored in a freezer.', 'Sampel-sampel ini disimpan di dalam freezer.'],
+            ['Coffee is grown in Lampung.', 'Kopi ditanam di Lampung.'],
+            ['The results are checked by two researchers.', 'Hasilnya diperiksa oleh dua peneliti.'],
+          ],
+          v: [['spoken', 'diucapkan'], ['stored', 'disimpan'], ['grown', 'ditanam'], ['sample', 'sampel'], ['researcher', 'peneliti']],
+          f: [
+            ['Rice ___ in many parts of Asia.', ['is grown', 'is grow', 'grows by'], 0, 'Pasif simple present: is/are + V3 (grown).'],
+            ['The machines ___ every week.', ['are checked', 'check', 'are check'], 0, 'Mesinnya dicek (pasif), subjek jamak → are + V3.'],
+          ],
+        },
+        {
+          title: 'Pasif lampau',
+          s: [
+            ['The bridge was built in 1990.', 'Jembatan itu dibangun pada tahun 1990.'],
+            ['The telephone was invented in the nineteenth century.', 'Telepon ditemukan pada abad kesembilan belas.'],
+            ['Our flight was cancelled because of the storm.', 'Penerbangan kami dibatalkan karena badai.'],
+            ['The patients were treated in the new hospital.', 'Para pasien dirawat di rumah sakit baru.'],
+            ['My phone was stolen yesterday.', 'Ponsel saya dicuri kemarin.', ['Yesterday my phone was stolen']],
+          ],
+          v: [['built', 'dibangun'], ['invented', 'ditemukan'], ['cancelled', 'dibatalkan'], ['treated', 'dirawat'], ['stolen', 'dicuri']],
+          f: [
+            ['Penicillin ___ by Alexander Fleming in 1928.', ['was discovered', 'discovered', 'is discovered'], 0, 'Kejadian lampau + pasif → was + V3.'],
+            ['The letters ___ yesterday.', ['were sent', 'was sent', 'sent'], 0, 'Subjek jamak (the letters) → were + V3.'],
+          ],
+        },
+        {
+          title: 'Kata orang',
+          s: [
+            ['She said that she was tired.', 'Dia bilang dia lelah.'],
+            ['He told me that the exam was difficult.', 'Dia bilang ke saya bahwa ujiannya sulit.'],
+            ['The lecturer asked us to submit the report.', 'Dosen meminta kami mengumpulkan laporan.'],
+            ['They said they would come later.', 'Mereka bilang mereka akan datang nanti.'],
+            ['My friend asked me where I lived.', 'Teman saya bertanya di mana saya tinggal.'],
+          ],
+          v: [['said', 'berkata (lampau)'], ['told', 'memberi tahu (lampau)'], ['asked', 'bertanya'], ['later', 'nanti'], ['that', 'bahwa']],
+          f: [
+            ["'I am busy.' → He said he ___ busy.", ['was', 'is', 'be'], 0, 'Reported speech mundur satu tense: am → was.'],
+            ['She ___ me that she liked the movie.', ['told', 'said', 'spoke'], 0, "'Tell' langsung diikuti orangnya (told me). 'Said' tidak diikuti orang langsung."],
+          ],
+        },
+      ],
+    },
+    {
+      title: 'Kalimat kompleks',
+      note: '<b>Relative clause</b>: who (orang), which (benda), where (tempat): <i>The woman who lives next door is a nurse.</i> Second conditional untuk andai-andai: <b>if + past simple, would + kata kerja dasar</b>: <i>If I had more time, I would learn Japanese.</i> Penghubung: <b>although</b> (meskipun), <b>unless</b> (kecuali kalau), <b>while</b> (saat).',
+      lessons: [
+        {
+          title: 'Who, which, where',
+          s: [
+            ['The woman who lives next door is a nurse.', 'Wanita yang tinggal di sebelah adalah perawat.'],
+            ['This is the book which changed my life.', 'Ini buku yang mengubah hidup saya.'],
+            ['That is the cafe where we first met.', 'Itu kafe tempat kita pertama bertemu.'],
+            ['I have a friend who speaks Korean.', 'Saya punya teman yang bisa berbahasa Korea.'],
+            ['The laptop which I bought last week is broken.', 'Laptop yang saya beli minggu lalu rusak.'],
+          ],
+          v: [['who', 'yang (orang)'], ['which', 'yang (benda)'], ['where', 'tempat (di mana)'], ['next door', 'sebelah rumah'], ['broken', 'rusak']],
+          f: [
+            ['The man ___ fixed my car was very friendly.', ['who', 'which', 'where'], 0, 'Menerangkan orang → who.'],
+            ['This is the hospital ___ I was born.', ['where', 'which', 'who'], 0, 'Menerangkan tempat → where.'],
+          ],
+        },
+        {
+          title: 'Andai saja',
+          s: [
+            ['If I had more time, I would learn Japanese.', 'Kalau saya punya lebih banyak waktu, saya akan belajar bahasa Jepang.', ['I would learn Japanese if I had more time']],
+            ['If I were you, I would apply for that job.', 'Kalau saya jadi kamu, saya akan melamar pekerjaan itu.', ['I would apply for that job if I were you']],
+            ['What would you do if you won the lottery?', 'Apa yang akan kamu lakukan kalau kamu menang lotre?'],
+            ['If she lived closer, we would meet more often.', 'Kalau dia tinggal lebih dekat, kami akan lebih sering bertemu.', ['We would meet more often if she lived closer']],
+            ['I would travel the world if I had money.', 'Saya akan keliling dunia kalau saya punya uang.', ['If I had money I would travel the world']],
+          ],
+          v: [['if I were you', 'kalau saya jadi kamu'], ['would', 'akan (andai)'], ['lottery', 'lotre'], ['closer', 'lebih dekat'], ['often', 'sering']],
+          f: [
+            ['If I ___ rich, I would buy a house for my parents.', ['were', 'am', 'will be'], 0, "Second conditional: if + past simple. Untuk 'to be' biasanya pakai 'were' untuk semua subjek."],
+            ['If he studied harder, he ___ the exam.', ['would pass', 'will pass', 'passes'], 0, 'Bagian hasil second conditional: would + kata kerja dasar.'],
+          ],
+        },
+        {
+          title: 'Menyambung ide',
+          s: [
+            ['Although it was raining, we went to the beach.', 'Meskipun hujan, kami pergi ke pantai.', ['We went to the beach although it was raining']],
+            ['I stayed at home because I was sick.', 'Saya di rumah karena saya sakit.', ['Because I was sick I stayed at home']],
+            ['She studied hard, so she passed the exam.', 'Dia belajar keras, jadi dia lulus ujian.'],
+            ['Unless you hurry, you will miss the bus.', 'Kalau kamu tidak buru-buru, kamu akan ketinggalan bus.', ['You will miss the bus unless you hurry']],
+            ['While I was cooking, the power went out.', 'Saat saya sedang memasak, listriknya padam.', ['The power went out while I was cooking']],
+          ],
+          v: [['although', 'meskipun'], ['unless', 'kecuali kalau'], ['while', 'saat'], ['so', 'jadi'], ['power cut', 'listrik padam']],
+          f: [
+            ['___ he is rich, he lives in a small house.', ['Although', 'Because', 'So'], 0, 'Dua hal bertentangan (kaya tapi rumahnya kecil) → although.'],
+            ["You can't enter ___ you have a ticket.", ['unless', 'if', 'because'], 0, "'Unless' = kecuali kalau. Nggak punya tiket → nggak bisa masuk."],
+          ],
+        },
+      ],
+    },
   ];
 
   const TFNG = ['TRUE', 'FALSE', 'NOT GIVEN'];
@@ -431,6 +687,57 @@ var LANCAR_CONTENT = (function () {
           { q: 'They plan to finish the first draft on the', o: ['15th', '20th', '25th'], a: 0, why: "Deadline tanggal 20, tapi mereka targetkan tanggal 15 ('aim for the fifteenth')." },
         ],
       },
+      {
+        title: 'Pesan tur kota (Part 1)',
+        instr: 'Lengkapi formulir. Tulis SATU KATA dan/atau SATU ANGKA untuk tiap jawaban.',
+        lines: [
+          ['W', 'Good afternoon, City Explorer Tours. How can I help?'],
+          ['M', "Hi, I'd like to book the river tour for this Saturday."],
+          ['W', 'Certainly. How many people is that for?'],
+          ['M', 'Three adults.'],
+          ['W', "The river tour costs twenty-five dollars per person, so that's seventy-five dollars in total."],
+          ['M', "That's fine. What time does it start?"],
+          ['W', 'It leaves at half past nine from the main pier, next to the old lighthouse.'],
+          ['M', 'Great. Do we need to bring anything?'],
+          ['W', 'Just a hat and some water. Lunch is provided on the boat.'],
+          ['M', "Perfect. My name is Kevin Lowe. That's L, O, W, E."],
+        ],
+        qs: [
+          { q: 'Day of the tour: ______', a: ['saturday', 'this saturday'], why: "'The river tour for this Saturday.'" },
+          { q: 'Number of people: ______', a: ['3', 'three'], why: "'Three adults.'" },
+          { q: 'Total price: $______', a: ['75', 'seventy-five', 'seventy five'], why: '$25 per orang × 3 = $75 (disebut langsung: seventy-five dollars in total).' },
+          { q: 'Meeting point: main pier, next to the old ______', a: ['lighthouse'], why: "'From the main pier, next to the old lighthouse.'" },
+          { q: "Customer's surname: ______", a: ['lowe'], why: 'Dia mengeja: L-O-W-E.' },
+        ],
+      },
+      {
+        title: 'Pengumuman pameran kesehatan (Part 2)',
+        instr: 'Pilih jawaban yang benar: A, B, atau C.',
+        lines: [
+          ['W', 'Good morning, listeners. This Sunday, the city hospital is holding a free health fair in Central Park. The fair runs from nine in the morning until two in the afternoon. Nurses will check your blood pressure and blood sugar at no cost, and doctors will give short talks about healthy eating. Children can join a fun activity zone near the main entrance. Please note that parking at the park is very limited, so visitors are advised to take the bus. Anyone who wants a free eye test should register online before Friday, because places are limited to one hundred people.'],
+        ],
+        qs: [
+          { q: 'Where is the health fair?', o: ['at the city hospital', 'in Central Park', 'at a local school'], a: 1, why: "Penyelenggaranya rumah sakit, tapi tempatnya 'in Central Park' (jebakan A)." },
+          { q: 'The fair finishes at', o: ['9 a.m.', '12 p.m.', '2 p.m.'], a: 2, why: "'From nine in the morning until two in the afternoon.'" },
+          { q: 'What can visitors get for free?', o: ['a blood pressure check', 'a full medical examination', 'vitamins'], a: 0, why: "'Nurses will check your blood pressure and blood sugar at no cost.'" },
+          { q: 'Visitors are advised to', o: ['arrive early', 'take the bus', 'bring their own food'], a: 1, why: "Parkir terbatas, jadi 'visitors are advised to take the bus'." },
+          { q: 'To get a free eye test, people must', o: ['register online before Friday', "bring a doctor's letter", 'be under eighteen'], a: 0, why: "'Should register online before Friday.'" },
+        ],
+      },
+      {
+        title: 'Kuliah: alat kesehatan wearable (Part 4)',
+        instr: 'Lengkapi catatan. Tulis SATU KATA untuk tiap jawaban.',
+        lines: [
+          ['M', "Today I'd like to talk about wearable health devices. These are small electronic devices, such as smartwatches, that people wear on their bodies. Most of them use optical sensors, which shine green light into the skin to measure heart rate. The light is absorbed by blood, so changes in the reflected light show each heartbeat. Some newer devices can also estimate the amount of oxygen in the blood. However, these measurements are less accurate when the user is moving quickly, because movement creates noise in the signal. For this reason, doctors still use medical equipment for diagnosis. In the future, researchers hope that wearables will warn patients about health problems before symptoms appear."],
+        ],
+        qs: [
+          { q: 'Most wearables use ______ sensors.', a: ['optical'], why: "'Most of them use optical sensors.'" },
+          { q: 'The sensors shine ______ light into the skin.', a: ['green'], why: "'Which shine green light into the skin.'" },
+          { q: 'Some devices can estimate the amount of ______ in the blood.', a: ['oxygen'], why: "'Estimate the amount of oxygen in the blood.'" },
+          { q: 'Measurements are less accurate when the user is ______ quickly.', a: ['moving'], why: "'When the user is moving quickly.'" },
+          { q: 'Movement creates ______ in the signal.', a: ['noise'], why: "'Movement creates noise in the signal.'" },
+        ],
+      },
     ],
     reading: [
       {
@@ -487,6 +794,42 @@ var LANCAR_CONTENT = (function () {
           { q: 'Cutting sleep may reduce how much a student ______ on exam day. (ONE WORD)', a: ['remembers'], why: "Paragraf 3: 'reduce how much a student remembers'." },
         ],
       },
+      {
+        title: 'The Rise of Telemedicine',
+        text: [
+          'Telemedicine is the use of digital technology, such as video calls and mobile apps, to provide health care at a distance. Although the idea is not new, it grew rapidly in 2020, when many clinics closed their doors to reduce the spread of COVID-19. Patients who could not visit a doctor in person were able to receive advice from home.',
+          'Supporters argue that telemedicine saves time and money, especially for people in rural areas who would otherwise travel long distances to reach a hospital. It also allows specialists in large cities to advise doctors in small towns. In Indonesia, a country of thousands of islands, this could make expert care available to many more people.',
+          'However, telemedicine has limits. A doctor cannot perform a physical examination through a screen, and some conditions are easily missed without one. In addition, the service depends on a stable internet connection, which is still unavailable in some remote areas. Experts therefore see telemedicine as a complement to traditional care rather than a replacement.',
+        ],
+        qs: [
+          { q: 'Telemedicine was invented in 2020.', o: TFNG, a: 1, why: "Paragraf 1: 'the idea is not new', yang terjadi di 2020 adalah pertumbuhannya." },
+          { q: 'Many clinics closed in 2020 to reduce the spread of COVID-19.', o: TFNG, a: 0, why: "Paragraf 1: 'many clinics closed their doors to reduce the spread of COVID-19'." },
+          { q: 'Most Indonesian hospitals already offer telemedicine services.', o: TFNG, a: 2, why: "Teks cuma bilang telemedicine 'could make expert care available'; jumlah rumah sakit yang menyediakan tidak dibahas." },
+          { q: 'A doctor can carry out a full physical examination through a video call.', o: TFNG, a: 1, why: "Paragraf 3: 'A doctor cannot perform a physical examination through a screen'." },
+          { q: 'Some remote areas still lack a stable internet connection.', o: TFNG, a: 0, why: "Paragraf 3: koneksi stabil 'still unavailable in some remote areas'." },
+          { q: 'According to experts, telemedicine should be seen as', o: ['a replacement for hospitals', 'an addition to traditional care', 'a temporary solution for pandemics', 'too expensive for rural areas'], a: 1, why: "Paragraf 3: 'a complement to traditional care rather than a replacement'." },
+          { q: 'Telemedicine allows ______ in large cities to advise doctors in small towns. (ONE WORD)', a: ['specialists'], why: "Paragraf 2: 'allows specialists in large cities to advise doctors'." },
+          { q: 'Indonesia is described as a country of thousands of ______. (ONE WORD)', a: ['islands'], why: "Paragraf 2: 'a country of thousands of islands'." },
+        ],
+      },
+      {
+        title: 'Why We Forget New Words',
+        text: [
+          'Anyone who has studied a foreign language knows the frustration of forgetting words that seemed familiar only a week earlier. In the 1880s, the German psychologist Hermann Ebbinghaus measured this process by memorising lists of nonsense syllables and testing himself at different intervals. He found that memory drops sharply at first and then declines more slowly. This pattern became known as the forgetting curve.',
+          'Later research showed that the curve can be flattened. One of the most effective methods is spaced repetition: reviewing information just before it is likely to be forgotten, with the gaps between reviews becoming longer each time. Another is retrieval practice, which means trying to recall an answer instead of simply rereading it. Both methods require more effort than passive review, but this effort appears to make memories stronger.',
+          'Many language apps now build these principles into their design, scheduling short daily reviews of vocabulary that a learner has found difficult. Even so, researchers point out that using new words in real conversation remains one of the best ways to remember them, because it links each word to a meaningful situation.',
+        ],
+        qs: [
+          { q: 'Ebbinghaus tested his memory using real German words.', o: TFNG, a: 1, why: "Paragraf 1: dia memakai 'nonsense syllables' (suku kata tanpa arti)." },
+          { q: 'Ebbinghaus found that memory falls quickly at first and then more slowly.', o: TFNG, a: 0, why: "Paragraf 1: 'memory drops sharply at first and then declines more slowly'." },
+          { q: "Ebbinghaus's experiments were repeated by other psychologists in the 1990s.", o: TFNG, a: 2, why: "Teks menyebut 'later research', tapi tidak bilang ada pengulangan eksperimen di tahun 1990-an." },
+          { q: 'Retrieval practice requires less effort than rereading.', o: TFNG, a: 1, why: "Paragraf 2: kedua metode 'require more effort than passive review'." },
+          { q: 'Researchers believe real conversation helps learners remember new words.', o: TFNG, a: 0, why: "Paragraf 3: 'using new words in real conversation remains one of the best ways to remember them'." },
+          { q: 'In spaced repetition, the time between reviews', o: ['stays the same', 'becomes longer each time', 'becomes shorter each time', 'depends on the teacher'], a: 1, why: "Paragraf 2: 'with the gaps between reviews becoming longer each time'." },
+          { q: "Ebbinghaus's pattern of memory loss is called the forgetting ______. (ONE WORD)", a: ['curve'], why: "Paragraf 1: 'This pattern became known as the forgetting curve.'" },
+          { q: 'Trying to recall an answer instead of rereading it is called ______ practice. (ONE WORD)', a: ['retrieval'], why: "Paragraf 2: 'retrieval practice, which means trying to recall an answer'." },
+        ],
+      },
     ],
     writing: [
       'Some people believe that university education should be free for everyone. Others think students should pay for their own studies. Discuss both views and give your own opinion.',
@@ -497,6 +840,12 @@ var LANCAR_CONTENT = (function () {
       'Governments should spend more money on healthcare than on sports facilities. To what extent do you agree or disagree?',
       'In some countries, more and more people are choosing to live alone. What are the causes of this trend? What problems can it cause?',
       'Some people think children should start learning a foreign language at primary school rather than secondary school. Do the advantages of this outweigh the disadvantages?',
+      'Some people believe that university students should be required to do unpaid community work as part of their studies. To what extent do you agree or disagree?',
+      'In many cities, the cost of housing is rising quickly. What are the causes of this problem, and what measures could be taken to solve it?',
+      'Some people think that online learning will eventually replace traditional classrooms. To what extent do you agree or disagree?',
+      'Many people believe that scientific research should be funded mainly by governments rather than by private companies. Discuss both views and give your own opinion.',
+      'Nowadays, many people buy cheap clothes that they only wear a few times. What problems does this cause, and how can they be solved?',
+      'Some people think the most important thing in a job is a high salary. Others believe job satisfaction matters more. Discuss both views and give your own opinion.',
     ],
     speaking: {
       p1: [
@@ -504,16 +853,119 @@ var LANCAR_CONTENT = (function () {
         { topic: 'Study', qs: ['Do you work or are you a student?', 'Why did you choose your major?', 'What is the most difficult part of your studies?'] },
         { topic: 'Free time', qs: ['What do you usually do in your free time?', 'Do you prefer spending free time alone or with friends?', 'Is there a new hobby you would like to try?'] },
         { topic: 'Food', qs: ['What kind of food do you like?', 'Do you often cook at home?', 'Is there any food you disliked as a child but enjoy now?'] },
+        { topic: 'Weather', qs: ['What is the weather like in your hometown?', 'Do you prefer hot or cold weather? Why?', 'Does the weather ever affect your mood?'] },
+        { topic: 'Technology', qs: ['How often do you use your phone each day?', 'Which apps do you use the most?', 'Do you think you spend too much time online?'] },
+        { topic: 'Music', qs: ['What kind of music do you like?', 'Did you learn to play an instrument as a child?', 'Do you prefer listening to music alone or with other people?'] },
+        { topic: 'Sport', qs: ['Do you play any sports?', 'Which sport is popular in your country?', 'Did you do more sport when you were younger?'] },
       ],
       p2: [
         { card: 'Describe a skill you learned that you think is useful.', points: ['what the skill is', 'when and how you learned it', 'how often you use it', 'and explain why you think it is useful.'], p3: ['Why do some adults find it hard to learn new skills?', 'Should schools teach more practical skills? Why or why not?'] },
         { card: 'Describe a place you visited that you would like to visit again.', points: ['where it is', 'when you went there', 'what you did there', 'and explain why you would like to go back.'], p3: ['How has tourism changed in your country in recent years?', 'What are the disadvantages of tourism for local people?'] },
         { card: 'Describe a person who has influenced you.', points: ['who the person is', 'how you know them', 'what they did', 'and explain how they influenced you.'], p3: ['Who has more influence on young people today, parents or celebrities?', 'What qualities make a good role model?'] },
         { card: 'Describe a piece of technology you use every day.', points: ['what it is', 'when you started using it', 'what you use it for', 'and explain how your life would be different without it.'], p3: ['Do you think people depend too much on technology?', 'How might technology change education in the future?'] },
+        { card: 'Describe a book or film that made you think.', points: ['what it was', 'when you read or watched it', 'what it was about', 'and explain why it made you think.'], p3: ['Do people read less than they used to? Why?', 'Should films be used to teach history in schools?'] },
+        { card: 'Describe a time you helped someone.', points: ['who you helped', 'when it happened', 'how you helped them', 'and explain how you felt afterwards.'], p3: ['Why do some people enjoy helping others?', 'Should schools encourage students to do volunteer work?'] },
+        { card: 'Describe a goal you want to achieve in the future.', points: ['what the goal is', 'when you set it', 'what you are doing to achieve it', 'and explain why it is important to you.'], p3: ['Is it better to have short-term or long-term goals?', 'Why do some people give up on their goals?'] },
+        { card: 'Describe a time you were very busy.', points: ['when it was', 'what you had to do', 'how you managed your time', 'and explain how you felt about being so busy.'], p3: ['Why are people busier today than in the past?', 'What can companies do to reduce stress at work?'] },
       ],
     },
   };
 
-  return { UNITS, IELTS };
+  // Skenario ngobrol. "script" = versi terpandu tanpa AI: tiap giliran ada tugas (bahasa Indonesia),
+  // contoh ucapan yang diterima, dan balasan lawan bicara. Skenario tanpa script cuma bisa lewat AI.
+  const TALK = [
+    {
+      id: 'cafe', title: 'Pesan di kafe', desc: 'Pesan minuman dan makanan, pilih dibawa pulang, lalu bayar.',
+      role: 'a friendly barista at a coffee shop called Bean Corner',
+      setting: 'The learner is a customer. Take their order: ask about drink size, hot or iced, food, eating in or taking away, and payment.',
+      opener: 'Hi there! Welcome to Bean Corner. What can I get for you today?',
+      script: [
+        { task: 'Pesan satu es latte ukuran besar.', say: ['Can I have a large iced latte, please?', "I'd like a large iced latte, please.", 'A large iced latte, please.'], reply: 'Sure! Would you like anything to eat with that?' },
+        { task: 'Bilang kamu mau satu croissant cokelat.', say: ["Yes, I'd like a chocolate croissant, please.", 'Can I have a chocolate croissant?', 'One chocolate croissant, please.'], reply: 'Great choice. Is that for here or to go?' },
+        { task: 'Bilang pesanannya dibawa pulang.', say: ['To go, please.', 'Take away, please.', "It's to go, please."], reply: "Alright. That's fifty-five thousand rupiah. How would you like to pay?" },
+        { task: 'Tanya apakah bisa bayar pakai kartu.', say: ['Can I pay by card?', 'Can I pay with a card?', 'Do you accept cards?'], reply: "Of course. Here's your receipt. Your order will be ready in five minutes." },
+        { task: 'Ucapkan terima kasih.', say: ['Thank you very much.', 'Thanks a lot.', 'Thank you so much.'], reply: 'Enjoy your drink! Have a nice day!' },
+      ],
+    },
+    {
+      id: 'directions', title: 'Tanya arah', desc: 'Kamu nyasar di kota luar negeri dan tanya jalan ke stasiun.',
+      role: 'a friendly local person on a busy street in Sydney',
+      setting: 'The learner is a tourist who is lost. Help them find places, give simple directions and suggest transport.',
+      opener: 'Hi, you look a bit lost. Can I help you?',
+      script: [
+        { task: 'Bilang kamu lagi cari stasiun kereta.', say: ["Yes, I'm looking for the train station.", 'Where is the train station?', 'Can you tell me where the train station is?'], reply: 'Sure. Go straight down this road and turn right at the traffic lights.' },
+        { task: 'Tanya apakah jauh dari sini.', say: ['Is it far from here?', 'Is it far?', 'How far is it?'], reply: "Not really. It's about ten minutes on foot." },
+        { task: 'Tanya apakah ada bus ke sana.', say: ['Is there a bus to the station?', 'Can I take a bus there?', 'Is there a bus?'], reply: 'Yes, bus number twelve stops right over there, across the street.' },
+        { task: 'Pastikan lagi: bus nomor dua belas, kan?', say: ['Bus number twelve, right?', 'So, bus number twelve?', 'Number twelve, okay.'], reply: "That's right. You can't miss it!" },
+        { task: 'Ucapkan terima kasih atas bantuannya.', say: ['Thank you for your help.', 'Thanks for your help.', 'Thank you so much for helping me.'], reply: 'No problem. Enjoy your trip!' },
+      ],
+    },
+    {
+      id: 'hotel', title: 'Check-in hotel', desc: 'Check-in, serahkan paspor, tanya sarapan dan Wi-Fi.',
+      role: 'a polite receptionist at the Harbour Hotel',
+      setting: 'The learner is a guest checking in. Confirm the booking, ask for the passport, explain the room and answer questions about the hotel.',
+      opener: 'Good evening, welcome to the Harbour Hotel. How can I help you?',
+      script: [
+        { task: 'Bilang kamu mau check-in dan sudah reservasi.', say: ["I'd like to check in, please. I have a reservation.", 'Hi, I have a reservation and I would like to check in.', 'I want to check in, please.'], reply: 'Of course. May I see your passport, please?' },
+        { task: 'Serahkan paspor sambil bilang "ini dia".', say: ['Here you are.', 'Here it is.', 'Sure, here you are.'], reply: "Thank you. You're staying for two nights in a double room, is that correct?" },
+        { task: 'Bilang betul.', say: ["Yes, that's correct.", "Yes, that's right.", "That's correct."], reply: 'Perfect. Your room is on the fifth floor. Do you have any questions?' },
+        { task: 'Tanya jam berapa sarapan.', say: ['What time is breakfast?', 'When is breakfast served?', 'What time does breakfast start?'], reply: 'Breakfast is served from six to ten in the restaurant on the ground floor.' },
+        { task: 'Tanya password Wi-Fi.', say: ['What is the Wi-Fi password?', 'What is the wifi password?', 'Could you tell me the Wi-Fi password?'], reply: "It's printed on your key card. Enjoy your stay!" },
+      ],
+    },
+    {
+      id: 'doctor', title: 'Ke dokter', desc: 'Jelaskan keluhanmu ke dokter dan tanya soal obat.',
+      role: 'a calm general practitioner (doctor) at a clinic',
+      setting: 'The learner is a patient. Ask about their symptoms, how long they have had them and any allergies, then give simple advice. Do not give real medical diagnoses beyond common-cold-level advice.',
+      opener: 'Good morning. Please have a seat. What seems to be the problem?',
+      script: [
+        { task: 'Bilang kamu sakit kepala dan demam.', say: ['I have a headache and a fever.', "I've got a headache and a fever.", 'I have a fever and a headache.'], reply: "I'm sorry to hear that. How long have you felt like this?" },
+        { task: 'Bilang sudah dua hari.', say: ["I've felt like this for two days.", 'For two days.', 'About two days.'], reply: 'I see. Do you have any other symptoms, like a cough or a sore throat?' },
+        { task: 'Bilang tenggorokanmu juga sakit.', say: ['Yes, I have a sore throat too.', 'My throat hurts as well.', 'Yes, I also have a sore throat.'], reply: 'Okay. Are you allergic to any medicine?' },
+        { task: 'Bilang kamu nggak punya alergi.', say: ["No, I'm not allergic to anything.", "No, I don't have any allergies.", "No, I'm not."], reply: "Good. I'll give you some medicine. Take it twice a day after meals and get plenty of rest." },
+        { task: 'Tanya kapan harus balik kalau belum sembuh.', say: ["When should I come back if I don't feel better?", "Should I come back if it doesn't get better?", 'When should I come back?'], reply: "If you don't feel better in three days, come back and see me. Get well soon!" },
+      ],
+    },
+    {
+      id: 'interview', title: 'Wawancara magang', desc: 'Interview magang di perusahaan alat kesehatan.',
+      role: 'an HR interviewer at a medical device company',
+      setting: 'The learner is a university student applying for an internship. Ask typical interview questions one at a time: background, motivation, a past project, strengths and weaknesses, and their questions.',
+      opener: 'Hello, thanks for coming in today. Could you start by telling me a little about yourself?',
+      script: [
+        { task: 'Perkenalkan diri: mahasiswa teknik biomedis tahun ketiga.', say: ["I'm a third-year biomedical engineering student.", 'I am a biomedical engineering student in my third year.', "I'm in my third year of biomedical engineering."], reply: 'Great. Why are you interested in this internship?' },
+        { task: 'Bilang kamu ingin belajar cara alat medis dirancang.', say: ['I want to learn how medical devices are designed.', "I'd like to learn how medical devices are designed.", 'Because I want to learn how medical devices are made.'], reply: 'Can you tell me about a project you have worked on?' },
+        { task: 'Ceritakan: kamu membuat sensor gas sederhana untuk tugas akhir.', say: ['I built a simple gas sensor for my final project.', 'For my final project, I built a simple gas sensor.', 'I made a simple gas sensor for my final project.'], reply: 'Interesting. What is your biggest strength?' },
+        { task: 'Bilang kelebihan terbesarmu adalah memecahkan masalah.', say: ['My biggest strength is solving problems.', "I'm good at solving problems.", 'My strength is problem solving.'], reply: 'Thank you. Do you have any questions for us?' },
+        { task: 'Tanya kapan kamu bakal dapat kabar.', say: ['When will I hear back from you?', 'When can I expect to hear from you?', 'When will I know the result?'], reply: "We'll contact you by the end of next week. Thanks again for your time!" },
+      ],
+    },
+    {
+      id: 'friend', title: 'Kenalan mahasiswa asing', desc: 'Ngobrol santai dengan Emma, mahasiswa pertukaran dari Australia.',
+      role: 'Emma, a cheerful exchange student from Australia who has just arrived at an Indonesian university',
+      setting: 'Have a friendly, casual chat with the learner, a local student. Talk about studies, hobbies, food and places around campus.',
+      opener: "Hi! I'm Emma. I just arrived from Australia. Are you a student here?",
+      script: [
+        { task: 'Bilang iya, kamu kuliah teknik biomedis di sini.', say: ['Yes, I study biomedical engineering here.', "Yes, I'm a biomedical engineering student here.", "Yes, I'm studying biomedical engineering."], reply: "Cool! I'm studying marine biology. How long have you been studying here?" },
+        { task: 'Bilang sudah dua tahun.', say: ["I've been studying here for two years.", 'For two years.', 'About two years.'], reply: 'Nice. What do you like to do on weekends?' },
+        { task: 'Bilang kamu suka ke pantai dan main futsal.', say: ['I like going to the beach and playing futsal.', 'I usually go to the beach and play futsal.', 'I like to go to the beach and play futsal.'], reply: 'That sounds fun! Is there a good place to eat near campus?' },
+        { task: 'Rekomendasikan tempat nasi goreng enak dekat gerbang.', say: ["There's a good fried rice place near the gate.", 'You should try the fried rice near the gate.', 'There is a small restaurant near the gate with great fried rice.'], reply: "Awesome, I'd love to try it. Maybe we could go together sometime?" },
+        { task: 'Setuju, ajak besok setelah kelas.', say: ['Sure, how about tomorrow after class?', "Sure! Let's go tomorrow after class.", "Of course, let's go tomorrow after class."], reply: 'Perfect! See you tomorrow then!' },
+      ],
+    },
+    {
+      id: 'ielts', title: 'Simulasi IELTS Speaking', desc: 'Examiner AI menanyakan Part 1, cue card Part 2, lalu diskusi Part 3.',
+      role: 'a professional IELTS Speaking examiner named Sarah',
+      setting: 'Run a short IELTS Speaking test. Start with 3–4 Part 1 questions about familiar topics, one at a time. Then give a Part 2 cue card topic and ask the candidate to talk about it for one to two minutes. Finish with 2–3 Part 3 discussion questions. Behave like a real examiner: no feedback during the test.',
+      opener: "Good morning. My name is Sarah and I'll be your examiner today. Can you tell me your full name, please?",
+    },
+    {
+      id: 'tutor', title: 'Ngobrol bebas', desc: 'Ngobrol topik apa aja dengan tutor yang sabar.',
+      role: 'a warm, encouraging English tutor',
+      setting: 'Have a free conversation about any topic the learner chooses. Ask follow-up questions and now and then introduce one useful new word or phrase.',
+      opener: "Hi! I'm your English tutor. What would you like to talk about today?",
+    },
+  ];
+
+  return { UNITS, IELTS, TALK };
 })();
 if (typeof module !== 'undefined') module.exports = LANCAR_CONTENT;

@@ -78,7 +78,7 @@ svg { width: 22px; height: 22px; display: block; flex: none; }
 .tabs {
   position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 6;
   width: 100%; max-width: 560px;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   background: var(--surface); border-top: 1px solid var(--line);
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
 }
@@ -364,6 +364,61 @@ textarea:focus { outline: none; border-color: var(--ink); }
   max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 12px;
   background: var(--ink); color: var(--bg); font-weight: 600;
 }
+
+/* ---------- ngobrol ---------- */
+.scen h3 { font-size: 19px; margin-bottom: 4px; }
+.scen .row .btn { flex: 1; }
+.msgs { flex: 1; padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.bubble { max-width: 86%; padding: 12px 14px; border-radius: 18px; font-size: 16px; line-height: 1.45; }
+.bubble p { margin: 0; }
+.bubble.ai { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
+.bubble.me { align-self: flex-end; background: var(--ink); color: var(--bg); border-bottom-right-radius: 6px; }
+.bubble.me.hit { background: var(--ok); color: #fff; }
+.bubble.me.miss { background: var(--bad-soft); color: var(--ink); border: 1px solid var(--bad); }
+.bubble.me.skip { background: transparent; color: var(--muted); border: 1.5px dashed var(--line); }
+.bub-tools { display: flex; align-items: center; gap: 12px; margin-top: 6px; font-size: 14px; }
+.bub-tools button:not(.link) { border: 0; background: none; padding: 0; color: var(--accent); }
+.bub-tools svg { width: 20px; height: 20px; }
+.bubble .tr { margin-top: 6px; font-size: 14px; color: var(--muted); }
+.corr { align-self: flex-end; max-width: 86%; margin-top: -4px; padding: 10px 12px; border-radius: 14px; background: var(--accent-soft); font-size: 14px; }
+.corr small { display: block; color: var(--muted); margin-top: 2px; }
+.typing { display: flex; gap: 5px; padding: 16px; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1s infinite; }
+.typing i:nth-child(2) { animation-delay: .15s; }
+.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes blink { 50% { opacity: .2; } }
+.talkbar {
+  position: sticky; bottom: 0; display: grid; gap: 10px;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  background: var(--bg); border-top: 1px solid var(--line);
+}
+.task-card { padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: 15px; }
+.task-card p { margin: 0 0 6px; }
+.task-card .hint span { font-weight: 600; }
+.task-card .row { gap: 16px; }
+.sugs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.sugs .chip { white-space: nowrap; }
+.talk-err { margin: 0; color: var(--bad); font-size: 14px; }
+.inputrow { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.inputrow:not(:has(.mic-sm)) { grid-template-columns: 1fr auto; }
+.mic-sm {
+  width: 52px; height: 52px; border-radius: 50%; border: 0;
+  display: grid; place-items: center; background: var(--ink); color: var(--bg);
+}
+.mic-sm.rec { background: var(--accent); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+#talk-in {
+  min-width: 0; height: 50px; padding: 0 14px;
+  font: 16px var(--font); color: var(--ink);
+  border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface);
+}
+#talk-in:focus { outline: none; border-color: var(--ink); }
+.send {
+  width: 50px; height: 50px; border-radius: 14px; border: 0;
+  display: grid; place-items: center; background: var(--accent); color: #fff;
+}
+.send:disabled, #talk-in:disabled { opacity: .45; }
+.auto { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.auto input { width: 18px; height: 18px; accent-color: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
