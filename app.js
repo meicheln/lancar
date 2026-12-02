@@ -607,9 +607,12 @@
     { id: 'Qwen3.5-4B-q4f16_1-MLC', name: 'Pintar', size: '2,4 GB', hint: 'Lebih akurat. Butuh GPU dengan memori ±4 GB (laptop gaming).' },
   ];
   const HAS_GPU = 'gpu' in navigator;
+  // Punya WebGPU belum tentu dapat GPU: habis GPU nge-hang, Chrome bisa balikin adapter null.
+  let gpuOk = HAS_GPU ? null : false;
+  const gpuCheck = HAS_GPU ? navigator.gpu.requestAdapter().then((a) => { gpuOk = !!a; }, () => { gpuOk = false; }) : Promise.resolve();
   const OLLAMA = 'http://localhost:11434';
   const localModel = () => LOCAL_MODELS.find((m) => m.id === st.localModel) || LOCAL_MODELS[0];
-  const aiReady = () => (st.engine === 'gemini' ? !!st.key : st.engine === 'ollama' ? true : HAS_GPU);
+  const aiReady = () => (st.engine === 'gemini' ? !!st.key : st.engine === 'ollama' ? true : gpuOk !== false);
   const engineName = () => (st.engine === 'gemini' ? 'Gemini' : st.engine === 'ollama' ? `Ollama ${st.ollamaModel}` : `AI lokal ${localModel().name}`);
   // Ollama: model yang sudah terpasang di laptop, jalan di GPU NVIDIA lewat CUDA.
   async function ollamaComplete(messages, { schema, temperature = 0.7, max = 300 } = {}) {
@@ -642,6 +645,8 @@
     if (!HAS_GPU) return Promise.reject(new Error('NO_GPU'));
     local.id = id;
     local.loading = (async () => {
+      await gpuCheck;
+      if (!gpuOk) throw new Error('NO_ADAPTER');
       try { await navigator.storage?.persist?.(); } catch { /* boleh gagal: cuma minta browser nggak menghapus model */ }
       const lib = await webllm();
       if (ask) await confirmDownload(lib, localModel());
@@ -677,6 +682,7 @@
   function friendlyAiError(e) {
     const m = String((e && e.message) || e);
     if (m === 'NO_GPU') return 'Browser ini belum mendukung WebGPU, jadi AI lokal nggak bisa jalan. Pakai Chrome terbaru di laptop atau Android, atau ganti ke Gemini di Pengaturan.';
+    if (m === 'NO_ADAPTER' || /compatible GPU|WebGPU is not supported/i.test(m)) return 'Chrome lagi nggak ngasih akses GPU buat AI di browser (biasanya habis GPU bawaan sempat nge-hang). Di laptop: pakai mesin "Laptop (Ollama)". Di HP: pakai Gemini. Mau coba AI di browser lagi? Tutup lalu buka ulang Chrome.';
     if (m === 'DOWNLOAD_DECLINED') return 'Download dibatalkan. Kalau nggak mau download, pilih Gemini (online, tanpa download) atau Laptop (Ollama) di Pengaturan.';
     if (m === 'GPU_LOST') return 'GPU di browser ini nge-hang (biasanya karena Chrome pakai GPU bawaan yang lemah). Di laptop: pilih mesin "Laptop (Ollama)" di Pengaturan, atau set Chrome pakai GPU NVIDIA di Windows (Settings → Display → Graphics → Chrome → High performance).';
     if (m === 'NO_OLLAMA') return `Ollama nggak kebaca di ${OLLAMA}. Pastikan Ollama nyala. Kalau Chrome nanya izin akses ke aplikasi/perangkat di laptop ini, pilih Izinkan (ikon di kiri address bar kalau terlewat). Dari situs selain meicheln.github.io dan localhost, Ollama juga perlu diizinkan lewat OLLAMA_ORIGINS.`;
@@ -854,7 +860,7 @@
   function talkTab() {
     const lv = Object.entries(LEVEL_LABEL).map(([k, v]) => `<button class="chip ${st.level === k ? 'on' : ''}" data-act="level" data-lv="${k}" aria-pressed="${st.level === k}">${v}</button>`).join('');
     const mem = st.memory || {};
-    const firstLoad = st.engine === 'local' && !local.engine ? ` Pertama kali perlu download model (±${localModel().size}). Di HP, Gemini lebih praktis karena tanpa download.` : '';
+    const firstLoad = st.engine !== 'local' || local.engine ? '' : gpuOk === false ? ' AI di browser nggak bisa jalan di perangkat ini, ganti ke Laptop (Ollama) atau Gemini.' : ` Pertama kali perlu download model (±${localModel().size}). Di HP, Gemini lebih praktis karena tanpa download.`;
     return `<section class="card buddy-card">
         <div class="buddy-head">${avatarHtml('idle', 'small')}<div><h2>Nara</h2><p>Teman ngobrol bahasa Inggris. Santai, ngomong apa aja, dikoreksi pelan-pelan.${mem.name ? ` Nara ingat kamu, ${esc(mem.name)}.` : ''}</p></div></div>
         <button class="btn primary wide" data-act="talk" data-id="buddy" data-mode="ai">Mulai ngobrol</button>
@@ -874,7 +880,7 @@
   function startTalk(id, mode) {
     const sc = id === 'buddy' ? { ...C.BUDDY, opener: C.buddyOpener(st.memory) } : TALK.find((x) => x.id === id);
     if (mode === 'ai' && !aiReady()) {
-      toast(st.engine === 'gemini' ? 'Isi API key Gemini dulu di Pengaturan.' : 'Browser ini belum bisa jalanin AI lokal (butuh WebGPU). Pakai Chrome terbaru, atau pilih Gemini.');
+      toast(st.engine === 'gemini' ? 'Isi API key Gemini dulu di Pengaturan.' : 'AI di browser nggak bisa jalan di sini. Pilih "Laptop (Ollama)" atau Gemini.');
       return settings();
     }
     stopAll();
@@ -888,7 +894,7 @@
       ui.onLoad = (p) => { if (t !== ui.talk || !t.loading) return; t.loading = p; const el = $app.querySelector('#loadbox'); if (el) el.innerHTML = loadHtml(p); };
       rerender();
       loadLocal().then(() => { if (t !== ui.talk) return; t.loading = null; rerender(); speakThenListen(sc.opener); })
-        .catch((e) => { if (t !== ui.talk) return; t.loading = null; t.err = friendlyAiError(e); rerender(); });
+        .catch((e) => { if (t !== ui.talk) return; t.loading = null; t.err = friendlyAiError(e); t.engineErr = true; rerender(); });
       return;
     }
     rerender();
@@ -899,7 +905,7 @@
     speaking: `${partnerName(t)} lagi ngomong…`,
     listening: 'Giliran kamu, ngomong aja…',
     thinking: `${partnerName(t)} lagi mikir…`,
-  }[m] || (t.ended ? 'Obrolan selesai.' : SR ? (st.autoTalk ? 'Siap dengerin kamu.' : 'Ketuk mic buat ngomong.') : 'Ketik balasanmu.'));
+  }[m] || (t.ended ? 'Obrolan selesai.' : t.engineErr ? 'Nara belum bisa jawab, cek pesan di bawah.' : SR ? (st.autoTalk ? 'Siap dengerin kamu.' : 'Ketuk mic buat ngomong.') : 'Ketik balasanmu.'));
   function setMood(m) {
     ui.mood = m;
     const av = $app.querySelector('.stage .avatar');
@@ -922,7 +928,7 @@
         <div class="bub-tools">${HAS_TTS ? `<button data-act="talk-say" data-i="${i}" aria-label="Putar lagi">${I.speaker}</button>` : ''}${m.tr ? `<button class="link" data-act="talk-tr" data-i="${i}">${m.showTr ? 'Tutup terjemahan' : 'Terjemahan'}</button>` : ''}</div>
         ${m.showTr ? `<p class="tr">${esc(m.tr)}</p>` : ''}</div>`
     : `<div class="bubble me ${m.skipped ? 'skip' : m.ok === true ? 'hit' : m.ok === false ? 'miss' : ''}"><p lang="en">${esc(m.text)}</p></div>${corrHtml(m)}`);
-  const errHtml = (t) => (t.err ? `<p class="talk-err" role="status">${esc(t.err)}${t.retry ? ' <button class="link" data-act="talk-retry">Coba lagi</button>' : ''}</p>` : '');
+  const errHtml = (t) => (t.err ? `<p class="talk-err" role="status">${esc(t.err)}${t.retry ? ' <button class="link" data-act="talk-retry">Coba lagi</button>' : ''}${t.engineErr ? ' <button class="link" data-act="settings">Ganti mesin AI</button>' : ''}</p>` : '');
   const inputHtml = (t) => `<div class="inputrow">
       <input id="talk-in" lang="en" autocomplete="off" spellcheck="false" placeholder="${SR ? 'Ketik kalau lagi nggak bisa ngomong…' : 'Ketik balasanmu…'}" aria-label="Balasanmu" ${t.busy ? 'disabled' : ''}>
       <button class="send" data-act="talk-send" aria-label="Kirim" ${t.busy ? 'disabled' : ''}>${I.send}</button></div>`;
@@ -1058,7 +1064,7 @@
   }
   async function replyChat() {
     const t = ui.talk;
-    Object.assign(t, { busy: true, err: '', retry: false });
+    Object.assign(t, { busy: true, err: '', retry: false, engineErr: false });
     ui.mood = 'thinking';
     rerender();
     const me = [...t.msgs].reverse().find((m) => m.who === 'me');
@@ -1100,7 +1106,7 @@
       if (st.engine !== 'gemini' && me && !me.checked) localGrammar(t, me);
     } catch (e) {
       if (t !== ui.talk) return;
-      Object.assign(t, { busy: false, err: friendlyAiError(e), retry: true });
+      Object.assign(t, { busy: false, err: friendlyAiError(e), retry: true, engineErr: true });
       setMood('idle');
       rerender();
     }
@@ -1213,7 +1219,7 @@
     const ollamaCard = `<p>Pakai model yang udah terpasang di Ollama laptop ini. Jalan di GPU NVIDIA, gratis, offline, nggak perlu download lagi. Paling akurat buat koreksi grammar.</p>
         <div class="models" id="ollama-models"><p class="fine">Nyari Ollama di laptop…</p></div>
         <p class="fine">Cuma jalan di laptop yang ada Ollama-nya. Pertama kali, Chrome bakal nanya izin akses ke aplikasi di perangkat ini: pilih Izinkan.</p>`;
-    const localCard = `${HAS_GPU ? '' : '<p class="warn">Browser ini belum mendukung WebGPU, jadi AI lokal nggak bisa jalan. Pakai Chrome terbaru di laptop atau Android, atau pilih Gemini.</p>'}
+    const localCard = `${gpuOk !== false ? '' : `<p class="warn">${esc(friendlyAiError(new Error('NO_ADAPTER')))}</p>`}
         <div class="models">${LOCAL_MODELS.map((m) => `<button class="model ${st.localModel === m.id ? 'on' : ''}" data-act="model" data-id="${m.id}" aria-pressed="${st.localModel === m.id}"><b>${m.name} <small>${m.size}</small></b><span>${m.hint}</span></button>`).join('')}</div>
         <p class="fine" id="local-status">Ngecek model…</p>
         <div class="loadbox" id="loadbox"></div>
