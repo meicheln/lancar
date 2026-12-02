@@ -670,7 +670,7 @@
     const m = String((e && e.message) || e);
     if (m === 'NO_GPU') return 'Browser ini belum mendukung WebGPU, jadi AI lokal nggak bisa jalan. Pakai Chrome terbaru di laptop atau Android, atau ganti ke Gemini di Pengaturan.';
     if (m === 'GPU_LOST') return 'GPU di browser ini nge-hang (biasanya karena Chrome pakai GPU bawaan yang lemah). Di laptop: pilih mesin "Laptop (Ollama)" di Pengaturan, atau set Chrome pakai GPU NVIDIA di Windows (Settings → Display → Graphics → Chrome → High performance).';
-    if (m === 'NO_OLLAMA') return `Ollama nggak kebaca di ${OLLAMA}. Pastikan Ollama nyala. Kalau app dibuka dari meicheln.github.io (bukan localhost), Ollama perlu diizinkan dulu lewat variabel OLLAMA_ORIGINS.`;
+    if (m === 'NO_OLLAMA') return `Ollama nggak kebaca di ${OLLAMA}. Pastikan Ollama nyala. Kalau Chrome nanya izin akses ke aplikasi/perangkat di laptop ini, pilih Izinkan (ikon di kiri address bar kalau terlewat). Dari situs selain meicheln.github.io dan localhost, Ollama juga perlu diizinkan lewat OLLAMA_ORIGINS.`;
     if (/memory|OOM|device (was )?lost|allocation/i.test(m)) return 'Memori GPU nggak cukup buat model ini. Pilih model Ringan di Pengaturan, atau tutup tab lain yang berat.';
     if (/fetch|network|Failed to load/i.test(m)) return 'Download model gagal. Cek koneksi internet, lalu coba lagi (yang udah ke-download nggak hilang).';
     return m;
@@ -1203,7 +1203,7 @@
     const engineChips = [['ollama', 'Laptop (Ollama)'], ['local', 'Di browser'], ['gemini', 'Gemini']].map(([k, v]) => `<button class="chip ${st.engine === k ? 'on' : ''}" data-act="engine" data-e="${k}" aria-pressed="${st.engine === k}">${v}</button>`).join('');
     const ollamaCard = `<p>Pakai model yang udah terpasang di Ollama laptop ini. Jalan di GPU NVIDIA, gratis, offline, nggak perlu download lagi. Paling akurat buat koreksi grammar.</p>
         <div class="models" id="ollama-models"><p class="fine">Nyari Ollama di laptop…</p></div>
-        <p class="fine">Cuma jalan di laptop yang ada Ollama-nya. Kalau app dibuka dari meicheln.github.io, Ollama perlu diizinkan lewat variabel OLLAMA_ORIGINS. Kalau dibuka dari localhost langsung jalan.</p>`;
+        <p class="fine">Cuma jalan di laptop yang ada Ollama-nya. Pertama kali, Chrome bakal nanya izin akses ke aplikasi di perangkat ini: pilih Izinkan.</p>`;
     const localCard = `${HAS_GPU ? '' : '<p class="warn">Browser ini belum mendukung WebGPU, jadi AI lokal nggak bisa jalan. Pakai Chrome terbaru di laptop atau Android, atau pilih Gemini.</p>'}
         <div class="models">${LOCAL_MODELS.map((m) => `<button class="model ${st.localModel === m.id ? 'on' : ''}" data-act="model" data-id="${m.id}" aria-pressed="${st.localModel === m.id}"><b>${m.name} <small>${m.size}</small></b><span>${m.hint}</span></button>`).join('')}</div>
         <p class="fine" id="local-status">Ngecek model…</p>
