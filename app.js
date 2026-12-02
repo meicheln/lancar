@@ -628,7 +628,14 @@
   const local = { engine: null, id: null, loading: null, progress: null, queue: Promise.resolve() };
   let webllmMod = null;
   const webllm = async () => (webllmMod = webllmMod || await import(WEBLLM_URL));
-  function loadLocal() {
+  // Model belum ada di perangkat → tanya dulu sebelum download (bisa 1–2 GB, jangan sampai makan kuota HP diam-diam).
+  let downloadOk = false;
+  async function confirmDownload(lib, m) {
+    if (downloadOk || await lib.hasModelInCache(m.id)) return;
+    if (!confirm(`AI di browser perlu download model ${m.name} sekali (±${m.size}), habis itu jalan offline.\n\nDownload sekarang? Sebaiknya pakai Wi-Fi.\n\nKalau nggak mau download, batalkan lalu pilih Gemini di Pengaturan.`)) throw new Error('DOWNLOAD_DECLINED');
+    downloadOk = true;
+  }
+  function loadLocal(ask = true) {
     const id = localModel().id;
     if (local.engine && local.id === id) return Promise.resolve(local.engine);
     if (local.loading && local.id === id) return local.loading;
@@ -637,6 +644,7 @@
     local.loading = (async () => {
       try { await navigator.storage?.persist?.(); } catch { /* boleh gagal: cuma minta browser nggak menghapus model */ }
       const lib = await webllm();
+      if (ask) await confirmDownload(lib, localModel());
       if (local.engine) { try { await local.engine.unload(); } catch { /* sudah lepas */ } local.engine = null; }
       const eng = await lib.CreateMLCEngine(id, { initProgressCallback: (p) => { local.progress = p; if (ui.onLoad) ui.onLoad(p); } });
       local.engine = eng;
@@ -669,6 +677,7 @@
   function friendlyAiError(e) {
     const m = String((e && e.message) || e);
     if (m === 'NO_GPU') return 'Browser ini belum mendukung WebGPU, jadi AI lokal nggak bisa jalan. Pakai Chrome terbaru di laptop atau Android, atau ganti ke Gemini di Pengaturan.';
+    if (m === 'DOWNLOAD_DECLINED') return 'Download dibatalkan. Kalau nggak mau download, pilih Gemini (online, tanpa download) atau Laptop (Ollama) di Pengaturan.';
     if (m === 'GPU_LOST') return 'GPU di browser ini nge-hang (biasanya karena Chrome pakai GPU bawaan yang lemah). Di laptop: pilih mesin "Laptop (Ollama)" di Pengaturan, atau set Chrome pakai GPU NVIDIA di Windows (Settings → Display → Graphics → Chrome → High performance).';
     if (m === 'NO_OLLAMA') return `Ollama nggak kebaca di ${OLLAMA}. Pastikan Ollama nyala. Kalau Chrome nanya izin akses ke aplikasi/perangkat di laptop ini, pilih Izinkan (ikon di kiri address bar kalau terlewat). Dari situs selain meicheln.github.io dan localhost, Ollama juga perlu diizinkan lewat OLLAMA_ORIGINS.`;
     if (/memory|OOM|device (was )?lost|allocation/i.test(m)) return 'Memori GPU nggak cukup buat model ini. Pilih model Ringan di Pengaturan, atau tutup tab lain yang berat.';
@@ -845,7 +854,7 @@
   function talkTab() {
     const lv = Object.entries(LEVEL_LABEL).map(([k, v]) => `<button class="chip ${st.level === k ? 'on' : ''}" data-act="level" data-lv="${k}" aria-pressed="${st.level === k}">${v}</button>`).join('');
     const mem = st.memory || {};
-    const firstLoad = st.engine === 'local' && !local.engine ? ` Pertama kali bakal download model (±${localModel().size}).` : '';
+    const firstLoad = st.engine === 'local' && !local.engine ? ` Pertama kali perlu download model (±${localModel().size}). Di HP, Gemini lebih praktis karena tanpa download.` : '';
     return `<section class="card buddy-card">
         <div class="buddy-head">${avatarHtml('idle', 'small')}<div><h2>Nara</h2><p>Teman ngobrol bahasa Inggris. Santai, ngomong apa aja, dikoreksi pelan-pelan.${mem.name ? ` Nara ingat kamu, ${esc(mem.name)}.` : ''}</p></div></div>
         <button class="btn primary wide" data-act="talk" data-id="buddy" data-mode="ai">Mulai ngobrol</button>
@@ -1251,7 +1260,7 @@
     const box = () => $app.querySelector('#loadbox');
     ui.onLoad = (p) => { if (box()) box().innerHTML = loadHtml(p); };
     if (box()) box().innerHTML = loadHtml(local.progress || { progress: 0 });
-    loadLocal()
+    loadLocal(false) // tombol "Siapkan sekarang" = sudah jelas mau download
       .then(() => { toast('AI lokal siap.'); if (box()) box().innerHTML = ''; refreshLocalStatus(); })
       .catch((e) => { if (box()) box().innerHTML = `<p class="warn">${esc(friendlyAiError(e))}</p>`; });
   }
