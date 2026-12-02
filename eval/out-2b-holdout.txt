@@ -1,0 +1,5 @@
+qwen3.5:2b: 22/26 lolos | kalimat salah terdeteksi 16/19 | kalimat benar dikoreksi (salah-tandai) 0/7 | rata-rata 2595 ms
+  ✗ I am very like this song.  →  I'm really liking this song.
+  ✗ Can I lend your charger?  →  (dianggap benar)
+  ✗ I have been in Jakarta since three years.  →  (dianggap benar)
+  ✗ I listen music every day.  →  (dianggap benar)

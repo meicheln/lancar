@@ -1,0 +1,10 @@
+qwen3.5:2b: 38/47 lolos | kalimat salah terdeteksi 27/34 | kalimat benar dikoreksi (salah-tandai) 0/13 | rata-rata 2059 ms
+  ✗ I have went to Bali last year.  →  I've been to Bali last year.
+  ✗ I was born at 2003.  →  (dianggap benar)
+  ✗ Can you borrow me your pen?  →  (dianggap benar)
+  ✗ I live in Lampung since 2020.  →  (dianggap benar)
+  ✗ Me and my friend goes to the mall.  →  Me and my friend are going to the mall.
+  ✗ Let's go to there.  →  (dianggap benar)
+  ✗ Last night I am very tired.  →  (dianggap benar)
+  ✗ aku lagi laper banget  →  (dianggap benar)
+  ✗ kemarin aku nonton film sama temen  →  (dianggap benar)

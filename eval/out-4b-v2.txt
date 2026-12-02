@@ -1,0 +1,2 @@
+qwen3.5:4b: 46/47 lolos | kalimat salah terdeteksi 33/34 | kalimat benar dikoreksi (salah-tandai) 0/13 | rata-rata 5962 ms
+  ✗ I live in Lampung since 2020.  →  (dianggap benar)

@@ -102,5 +102,32 @@ const chat = C.parseChat('{"reply":"Nice! What do you study?","translation":"Ker
 ok(chat && chat.correction.better === 'I am a student.' && chat.suggestions.length === 1 && chat.end === false, 'parse balasan chat');
 ok(C.parseChat('{"reply":"Good.","translation":"Bagus.","correction":{"better":"I am a student.","note":""},"suggestions":[]}', 'i am a student').correction === null, 'koreksi yang sama dengan ucapan dibuang');
 ok(C.parseChat('{"reply":"","translation":""}') === null && C.parseChat('halo') === null, 'balasan chat rusak ditolak');
+ok(C.parseChat('{"reply":"Hi","translation":"Hai","suggestions":["\\"It was a sad film\\""]}').suggestions[0] === 'It was a sad film', 'kutip di saran dibuang');
+
+// ---------- AI lokal: koreksi grammar, teman ngobrol, memori, statistik bicara ----------
+ok(C.indoWords('aku lagi laper banget').length === 4 && C.indoWords('I usually go to bed around midnight.').length === 0 && C.indoWords("I'm so capek today").includes('capek'), 'deteksi kata Indonesia');
+const gm = C.grammarMessages('besok aku mau ke pantai');
+ok(gm[0].role === 'system' && gm[gm.length - 1].content.includes('[Indonesian words:') && gm.length % 2 === 0, 'pesan koreksi grammar');
+ok(C.grammarMessages('She go home.').slice(-1)[0].content === 'She go home.', 'tanpa petunjuk kalau nggak ada kata Indonesia');
+const SETS = [...require('./eval/grammar-set.js'), ...require('./eval/grammar-holdout.js')];
+const shots = gm.slice(1, -1).filter((m) => m.role === 'user').map((m) => C.norm(m.content.split('\n')[0]));
+ok(!SETS.some((it) => shots.includes(C.norm(it.say))), 'contoh di prompt nggak boleh sama dengan soal ujian');
+ok(C.parseGrammar('{"ok":false,"better":"She goes home.","note":"pakai -s"}', 'She go home.').better === 'She goes home.', 'parse koreksi');
+ok(C.parseGrammar('{"ok":false,"better":"she go home","note":""}', 'She go home.').ok === true, 'koreksi yang sama dianggap benar');
+ok(C.parseGrammar('nope', 'x') === null, 'koreksi rusak ditolak');
+ok(C.parseChat('<think>\n\n</think>\n\n{"reply":"Hey!","translation":"Hai!","suggestions":[]}').reply === 'Hey!' && C.parseGrammar('```json\n{"ok":true,"better":"","note":""}\n```', 'hi').ok === true, 'blok <think> dan ``` dibuang');
+ok(C.gradeGrammar({ say: 'She go.', need: ['goes'] }, { ok: false, better: 'She goes.' }).pass && !C.gradeGrammar({ say: 'She go.', need: ['goes'] }, { ok: true }).pass, 'penilaian ujian');
+ok(C.gradeGrammar({ say: 'fine', ok: true }, { ok: true }).pass && !C.gradeGrammar({ say: 'fine', ok: true }, { ok: false, better: 'Fine!' }).pass, 'kalimat benar harus dibiarkan');
+ok(C.chatSystem(C.BUDDY, 'beginner', { withCorrection: false }).includes('Never correct') && !C.chatSystem(C.BUDDY, 'beginner', { withCorrection: false }).includes('"correction"'), 'prompt AI lokal tanpa koreksi');
+ok(C.chatSystem(C.BUDDY, 'advanced', { memory: '- Their name is Meichel' }).includes('Meichel'), 'memori masuk prompt');
+ok(C.buddyOpener({ name: 'Rina' }).includes('Rina') && !C.buddyOpener({}).includes('undefined'), 'sapaan Nara');
+const mem = C.mergeMemory({ name: '', facts: ['They study biomedical engineering'], weak: [] }, { name: 'Rina', facts: ['they study biomedical engineering', 'They play futsal'] }, [{ from: 'I go yesterday', to: 'I went yesterday', note: '' }]);
+ok(mem.name === 'Rina' && mem.facts.length === 2 && mem.weak.length === 1, 'gabung memori tanpa kembar');
+ok(C.mergeMemory({}, {}, [{ from: 'aku capek banget', to: "I'm so tired", note: 'Versi Inggrisnya gini.' }]).weak.length === 0, 'terjemahan bukan kelemahan');
+ok(C.memoryText(mem).includes('They play futsal') && C.memoryText(mem).includes('I went yesterday') && C.memoryText({}) === '', 'teks memori');
+ok(C.parseMemory('{"name":"Rina","facts":["They like cats","","x"]}').facts.length === 1 && C.parseMemory('{"name":"<script>","facts":[]}').name === '', 'parse memori');
+const ss = C.speechStats([{ text: 'um I think it is good', ms: 3000, wait: 5000 }, { text: 'yes', ms: 600, wait: 200 }, { text: '', ms: 0, wait: 9000 }]);
+ok(ss.turns === 2 && ss.fillers === 1 && ss.slowStarts === 1 && ss.wpm === 120, 'statistik bicara');
+ok(C.speechTips({ turns: 3, wpm: 70, avgWords: 3, fillers: 4, slowStarts: 2 }).length === 4 && C.speechTips({ turns: 3, wpm: 130, avgWords: 9, fillers: 0, slowStarts: 0 })[0].includes('ngalir'), 'saran cara ngomong');
 
 console.log(`OK: ${n} cek lolos`);

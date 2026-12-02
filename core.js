@@ -202,8 +202,7 @@ TEST:
 ${text}`;
   }
   function parseFeedback(raw, keys) {
-    let o;
-    try { o = JSON.parse(String(raw).replace(/^\s*```(?:json)?|```\s*$/g, '')); } catch { return null; }
+    const o = readJson(raw);
     if (!o || typeof o.bands !== 'object') return null;
     const bands = {};
     for (const k of keys) {
@@ -222,34 +221,168 @@ ${text}`;
     intermediate: 'B1–B2 intermediate: use everyday vocabulary and natural sentences',
     advanced: 'C1 advanced: speak naturally, with idioms and richer vocabulary',
   };
-  function chatSystem(sc, level) {
+  // withCorrection=false untuk AI lokal: koreksi dikerjakan panggilan terpisah (grammarMessages).
+  function chatSystem(sc, level, { withCorrection = true, memory = '' } = {}) {
+    const correction = withCorrection
+      ? `- If the learner's last message has a grammar, vocabulary or word-order mistake, or is written in Indonesian, set "correction" to {"better": a natural English version of what they meant, "note": a short explanation in Indonesian}. If the message is already correct and natural, leave "correction" out. Never correct capitalisation or punctuation: the text comes from speech recognition.\n`
+      : '- Never correct the learner inside your reply; corrections are shown to them separately.\n';
     return `You are ${sc.role}. ${sc.setting}
 You are talking with an Indonesian learner of English. Learner level: ${LEVELS[level] || LEVELS.intermediate}.
-Rules:
+${memory ? `What you remember about them from earlier chats:\n${memory}\n` : ''}Rules:
 - Stay in character and keep the conversation natural. Ask only one question at a time.
 - Keep every reply short (1–3 sentences, under 40 words), because it will be read aloud.
-- If the learner's last message has a grammar, vocabulary or word-order mistake, or is written in Indonesian, set "correction" to {"better": a natural English version of what they meant, "note": a short explanation in Indonesian}. If the message is already correct and natural, leave "correction" out. Never correct capitalisation or punctuation: the text comes from speech recognition.
-- "translation": your reply translated into natural Indonesian.
+${correction}- "translation": your reply translated into natural, casual Indonesian.
 - "suggestions": two short example answers the learner could say next, in English, at their level.
 - Set "end" to true only when the conversation has naturally finished.
 Reply only with JSON.`;
   }
+  // Keluaran model kadang diawali blok <think></think> (Qwen) atau dibungkus ``` — ambil objek JSON-nya saja.
+  function readJson(raw) {
+    const s = String(raw).replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```(?:json)?/g, '');
+    const a = s.indexOf('{');
+    const b = s.lastIndexOf('}');
+    if (a < 0 || b < a) return null;
+    try { return JSON.parse(s.slice(a, b + 1)); } catch { return null; }
+  }
   // Balasan AI → {reply, translation, correction|null, suggestions[], end}. Koreksi yang sama persis dengan ucapan dibuang.
   function parseChat(raw, userText = '') {
-    let o;
-    try { o = JSON.parse(String(raw).replace(/^\s*```(?:json)?|```\s*$/g, '')); } catch { return null; }
+    const o = readJson(raw);
     if (!o || typeof o.reply !== 'string' || !o.reply.trim()) return null;
     const c = o.correction;
     const better = c && typeof c.better === 'string' ? c.better.trim() : '';
     const correction = better && norm(better) !== norm(userText) ? { better, note: String(c.note || '').trim() } : null;
-    const suggestions = Array.isArray(o.suggestions) ? o.suggestions.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()).slice(0, 3) : [];
+    const suggestions = Array.isArray(o.suggestions) ? o.suggestions.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')).slice(0, 3) : [];
     return { reply: o.reply.trim(), translation: String(o.translation || '').trim(), correction, suggestions, end: o.end === true };
   }
   // Mode terpandu: ucapan dianggap benar kalau ≥70% kata salah satu contoh kebilang.
   const GUIDED_PASS = 0.7;
   const bestMatch = (said, options) => Math.max(0, ...options.map((o) => speechMatch(said, o)));
 
+  // ---------- AI lokal: cek grammar terpisah dari balasan (model kecil lebih akurat kalau tugasnya satu) ----------
+  const GRAMMAR_SYSTEM = `You check one message from an Indonesian learner of English in a casual chat with a friend.
+Decide whether it has a real grammar or vocabulary mistake, or contains Indonesian words.
+Casual English is fine and is NOT a mistake: contractions, slang (lol, gonna, wanna, kinda, tbh, idk), dropped subjects ("gonna watch a movie"), short answers, and missing capital letters or punctuation (the text comes from speech recognition).
+Check especially the mistakes Indonesian speakers often make:
+- tense with time words: yesterday / last ... / ago → past tense; "since" or "for" + time → present perfect (have lived, have been); after did/didn't → base verb
+- he/she/it or a singular noun + present verb needs -s; "am/is/are" + base verb is wrong; "very like" is wrong
+- there is + plural; double comparatives (more taller); a/an
+- prepositions: in/on/at with dates and times, listen to, go there (not "go to there"), discuss (no "about")
+- word pairs learners mix up: borrow/lend, say/tell; plural and uncountable nouns (homework, information, news)
+If there is a mistake: ok=false, better = the whole message fixed with the smallest change that keeps the meaning and casual tone, note = one short casual explanation in Indonesian.
+If the message contains Indonesian words (a hint line lists them): ok=false, better = how a native speaker would casually say the whole thing in English, note = "Versi Inggrisnya gini."
+If it is fine: ok=true, better="", note="".
+Reply with JSON only.`;
+  // Kata Indonesia yang hampir nggak mungkin berarti lain di kalimat Inggris. Dipakai buat ngasih petunjuk ke model kecil.
+  const INDO = new Set('aku kamu gue gua lo lu lagi banget bgt nggak ngga gak enggak engga udah sudah belum yang sama kemarin kemaren besok nanti malam pagi siang sore mau pengen ingin itu ini temen teman makan minum nonton laper lapar capek cape senang seneng sedih kuliah kampus habis abis pantai rumah kerja tidur pergi juga karena soalnya gimana bagaimana kenapa siapa kapan dimana bisa harus buat untuk aja saja dong sih deh kok nih tuh banyak sedikit bagus jelek enak susah gampang lucu marah takut main sekarang tadi kayak seperti'.split(' '));
+  const indoWords = (text) => [...new Set(norm(text).split(' ').filter((w) => INDO.has(w)))];
+  const grammarUser = (say) => { const id = indoWords(say); return id.length ? `${say}\n[Indonesian words: ${id.join(', ')}]` : say; };
+  // Contoh sengaja beda dari kalimat di eval/grammar-set.js dan eval/grammar-holdout.js supaya skor ujiannya jujur.
+  const GRAMMAR_SHOTS = [
+    ['I bought three book yesterday.', { ok: false, better: 'I bought three books yesterday.', note: "Lebih dari satu, jadi 'book' pakai -s: books." }],
+    ['idk, maybe later', { ok: true, better: '', note: '' }],
+    ['We watch that film two weeks ago.', { ok: false, better: 'We watched that film two weeks ago.', note: "'Two weeks ago' udah lewat, jadi pakai bentuk lampau: watched." }],
+    ["I'm good in math.", { ok: false, better: "I'm good at math.", note: "Pasangannya 'good at', bukan 'good in'." }],
+    ['nanti malam aku mau main game', { ok: false, better: "I'm gonna play games tonight.", note: 'Versi Inggrisnya gini.' }],
+    ['He arrived at Monday.', { ok: false, better: 'He arrived on Monday.', note: "Hari pakai 'on': on Monday." }],
+  ];
+  const grammarMessages = (say) => [
+    { role: 'system', content: GRAMMAR_SYSTEM },
+    ...GRAMMAR_SHOTS.flatMap(([u, a]) => [{ role: 'user', content: grammarUser(u) }, { role: 'assistant', content: JSON.stringify(a) }]),
+    { role: 'user', content: grammarUser(say) },
+  ];
+  // → {ok:true} | {ok:false, better, note} | null kalau rusak. Koreksi yang sama dengan ucapan = benar.
+  function parseGrammar(raw, say) {
+    const o = readJson(raw);
+    if (!o || typeof o.ok !== 'boolean') return null;
+    const better = typeof o.better === 'string' ? o.better.trim() : '';
+    if (o.ok || !better || norm(better) === norm(say)) return { ok: true };
+    return { ok: false, better, note: String(o.note || '').trim() };
+  }
+  // Penilaian eval: kalimat benar harus dibiarkan; kalimat salah harus dibetulkan sesuai need/not.
+  function gradeGrammar(item, res) {
+    if (!res) return { pass: false };
+    if (item.ok) return { pass: res.ok };
+    if (res.ok) return { pass: false };
+    const b = ` ${res.better.toLowerCase().replace(/[’‘]/g, "'").replace(/[.,!?;:"]/g, ' ').replace(/\s+/g, ' ')} `;
+    const has = (s) => b.includes(s.toLowerCase());
+    const needOk = (item.need || []).every((n) => (Array.isArray(n) ? n.some(has) : has(n)));
+    const notOk = !(item.not || []).some(has);
+    return { pass: needOk && notOk };
+  }
+
+  // ---------- teman ngobrol (Nara) + memori ----------
+  const BUDDY = {
+    id: 'buddy', title: 'Ngobrol sama Nara', desc: 'Teman ngobrol santai. Ngomong apa aja, dikoreksi pelan-pelan.',
+    role: 'Nara, a fun and friendly 22-year-old who loves chatting in English with an Indonesian friend who is practising',
+    setting: `Talk like a real friend, not a teacher: casual, warm and a bit playful. Use everyday spoken English with contractions and light slang (yeah, kinda, gonna, no way, haha, that's sick). Never sound formal or like a textbook.
+React to what your friend actually said, share a little about yourself sometimes, and usually end with an easy follow-up question so the chat keeps going.
+If your friend speaks Indonesian, asks how to say something, or seems stuck, help casually (you may use a few Indonesian words), then switch back to English.
+If they joke around or ask you to play a word game, play along like a friend would.`,
+  };
+  // memori = {facts: [...], weak: [{from,to,note}]}
+  function memoryText(mem) {
+    if (!mem) return '';
+    const lines = [];
+    if (mem.facts && mem.facts.length) lines.push(...mem.facts.map((f) => `- ${f}`));
+    if (mem.weak && mem.weak.length) lines.push(`- Mistakes they often make (use these structures correctly in your own replies so they hear them, without lecturing): ${mem.weak.slice(-5).map((w) => `"${w.to}"`).join(', ')}`);
+    return lines.join('\n');
+  }
+  function buddyOpener(mem) {
+    const name = mem && mem.name;
+    const pool = name
+      ? [`Heyy ${name}! Good to see you again. What's up?`, `Yo ${name}! How's your day going?`, `Hey ${name}! Long time no see. What have you been up to?`]
+      : ["Heyy! I'm Nara. What's your name?", "Hey there! I'm Nara, nice to meet you! What should I call you?"];
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  const MEMORY_SYSTEM = `Read this chat between Nara and a learner. List up to 3 short facts about the LEARNER that are worth remembering for future chats: lasting things like their name, studies, job, hobbies, plans and likes. Skip temporary things (how they feel today, what they are doing right now). Only use things the learner clearly said. Write each fact in English, under 12 words, starting with "Their" or "They".
+Also give the learner's first name if they said it, otherwise "".
+Reply with JSON only: {"name":"","facts":[""]}`;
+  function parseMemory(raw) {
+    const o = readJson(raw);
+    if (!o) return null;
+    const facts = Array.isArray(o.facts) ? o.facts.filter((f) => typeof f === 'string' && f.trim().length > 3).map((f) => f.trim()).slice(0, 3) : [];
+    const name = typeof o.name === 'string' && /^[\p{L}' -]{2,30}$/u.test(o.name.trim()) ? o.name.trim() : '';
+    return { name, facts };
+  }
+  // Gabung memori lama + baru: fakta kembar dibuang, maksimal 12 fakta dan 8 kesalahan terakhir.
+  function mergeMemory(mem, add = {}, weak = []) {
+    const m = { name: mem.name || '', facts: [...(mem.facts || [])], weak: [...(mem.weak || [])] };
+    if (add.name) m.name = add.name;
+    for (const f of add.facts || []) if (!m.facts.some((x) => norm(x) === norm(f))) m.facts.push(f);
+    m.facts = m.facts.slice(-12);
+    // Kalimat berbahasa Indonesia yang diterjemahkan bukan "kesalahan grammar", jadi nggak dicatat sebagai kelemahan.
+    for (const w of weak) if (!indoWords(w.from).length && !m.weak.some((x) => norm(x.from) === norm(w.from))) m.weak.push(w);
+    m.weak = m.weak.slice(-8);
+    return m;
+  }
+
+  // ---------- statistik bicara (ala review GoPrep) ----------
+  // turns: [{text, ms (lama ngomong), wait (jeda sebelum mulai ngomong)}]
+  const FILLERS = /\b(u+m+|u+h+|e+r+m*|hmm+|you know|i mean|kind of like)\b/gi;
+  function speechStats(turns) {
+    const spoken = turns.filter((t) => t.text);
+    const words = spoken.reduce((s, t) => s + countWords(t.text), 0);
+    const timed = spoken.filter((t) => t.ms >= 800);
+    const tw = timed.reduce((s, t) => s + countWords(t.text), 0);
+    const tm = timed.reduce((s, t) => s + t.ms, 0);
+    const fillers = spoken.reduce((s, t) => s + ((t.text.match(FILLERS) || []).length), 0);
+    const slowStarts = spoken.filter((t) => t.wait > 4000).length;
+    return { turns: spoken.length, words, avgWords: spoken.length ? Math.round(words / spoken.length) : 0, wpm: tm ? Math.round(tw / (tm / 60000)) : null, fillers, slowStarts };
+  }
+  function speechTips(s, silences = 0) {
+    const tips = [];
+    if (s.wpm != null && s.wpm < 90) tips.push(`Tempomu masih lambat (${s.wpm} kata/menit). Ngobrol santai biasanya 110–150. Latih kalimat yang sering dipakai sampai lancar di mulut.`);
+    if (s.wpm != null && s.wpm > 190) tips.push(`Kamu ngomong cepat banget (${s.wpm} kata/menit). Pelanin dikit biar jelas.`);
+    if (s.turns >= 2 && s.avgWords < 6) tips.push('Jawabanmu pendek-pendek. Tiap jawab, tambahin satu alasan atau contoh.');
+    if (s.fillers >= 3) tips.push('Banyak kata pengisi (um, uh). Diam sebentar sambil mikir lebih enak didengar daripada "umm".');
+    if (s.slowStarts + silences >= 2) tips.push('Kamu sering lama mulai ngomong. Pakai pembuka sambil mikir, misalnya "Well…", "Hmm, I think…", "That\'s a good question…".');
+    if (!tips.length && s.turns) tips.push('Ngobrolnya udah ngalir. Pertahankan!');
+    return tips;
+  }
+
   return {
+    BUDDY, memoryText, buddyOpener, MEMORY_SYSTEM, parseMemory, mergeMemory, speechStats, speechTips,
+    GRAMMAR_SYSTEM, grammarMessages, parseGrammar, gradeGrammar, indoWords,
     LEVELS, chatSystem, parseChat, GUIDED_PASS, bestMatch,
     shuffle, pick, esc, norm, words, speechMatch, dayStr, dayDiff, addXp, streakNow,
     sentenceItem, fillItem, buildLesson, itemFromRef, refKey, tilesCorrect,

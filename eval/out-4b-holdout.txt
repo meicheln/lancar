@@ -1,0 +1,2 @@
+qwen3.5:4b: 26/26 lolos | kalimat salah terdeteksi 19/19 | kalimat benar dikoreksi (salah-tandai) 0/7 | rata-rata 6196 ms
+
