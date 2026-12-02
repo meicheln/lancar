@@ -222,19 +222,38 @@ ${text}`;
     advanced: 'C1 advanced: speak naturally, with idioms and richer vocabulary',
   };
   // withCorrection=false untuk AI lokal: koreksi dikerjakan panggilan terpisah (grammarMessages).
-  function chatSystem(sc, level, { withCorrection = true, memory = '' } = {}) {
+  // lean=true: cuma minta "reply" biar model lokal cepat; terjemahan & saran dibuat terpisah kalau diminta.
+  function chatSystem(sc, level, { withCorrection = true, memory = '', lean = false } = {}) {
     const correction = withCorrection
       ? `- If the learner's last message has a grammar, vocabulary or word-order mistake, or is written in Indonesian, set "correction" to {"better": a natural English version of what they meant, "note": a short explanation in Indonesian}. If the message is already correct and natural, leave "correction" out. Never correct capitalisation or punctuation: the text comes from speech recognition.\n`
       : '- Never correct the learner inside your reply; corrections are shown to them separately.\n';
+    const extras = lean
+      ? 'Reply only with JSON: {"reply": "..."}'
+      : `- "translation": your reply translated into natural, casual Indonesian.
+- "suggestions": two short example answers the learner could say next, in English, at their level.
+- Set "end" to true only when the conversation has naturally finished.
+Reply only with JSON.`;
     return `You are ${sc.role}. ${sc.setting}
 You are talking with an Indonesian learner of English. Learner level: ${LEVELS[level] || LEVELS.intermediate}.
 ${memory ? `What you remember about them from earlier chats:\n${memory}\n` : ''}Rules:
 - Stay in character and keep the conversation natural. Ask only one question at a time.
 - Keep every reply short (1–3 sentences, under 40 words), because it will be read aloud.
-${correction}- "translation": your reply translated into natural, casual Indonesian.
-- "suggestions": two short example answers the learner could say next, in English, at their level.
-- Set "end" to true only when the conversation has naturally finished.
-Reply only with JSON.`;
+${correction}${extras}`;
+  }
+  // Dibuat terpisah (saat diminta) untuk AI lokal: terjemahan balasan dan contoh jawaban.
+  const translateMessages = (text) => [
+    { role: 'system', content: 'Translate the English message into natural, casual Indonesian (like chatting with a friend, pakai aku/kamu). Reply with JSON only: {"id": "..."}' },
+    { role: 'user', content: text },
+  ];
+  const suggestMessages = (partner, level) => [
+    { role: 'system', content: `An Indonesian learner of English (level: ${LEVELS[level] || LEVELS.intermediate}) is chatting with a friend. Write two short, natural, casual things the learner could reply next, in English. Reply with JSON only: {"suggestions": ["...", "..."]}` },
+    { role: 'user', content: partner },
+  ];
+  function parseField(raw, key) {
+    const o = readJson(raw);
+    const v = o && o[key];
+    if (key === 'suggestions') return Array.isArray(v) ? v.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')).slice(0, 2) : null;
+    return typeof v === 'string' && v.trim() ? v.trim() : null;
   }
   // Keluaran model kadang diawali blok <think></think> (Qwen) atau dibungkus ``` — ambil objek JSON-nya saja.
   function readJson(raw) {
@@ -290,11 +309,21 @@ Reply with JSON only.`;
     ...GRAMMAR_SHOTS.flatMap(([u, a]) => [{ role: 'user', content: grammarUser(u) }, { role: 'assistant', content: JSON.stringify(a) }]),
     { role: 'user', content: grammarUser(say) },
   ];
+  // Model kecil kadang menulis "many homeworks" di koreksinya sendiri. Kata benda tak terhitung dibetulkan di sini.
+  const UNCOUNTABLE = ['homework', 'information', 'advice', 'equipment', 'knowledge', 'research', 'furniture', 'luggage'];
+  function polish(text) {
+    let s = text;
+    for (const w of UNCOUNTABLE) {
+      s = s.replace(new RegExp(`\\b(many|several|a few|few)\\s+${w}s\\b`, 'gi'), (m, q) => `${/^[A-Z]/.test(q) ? 'A' : 'a'} lot of ${w}`)
+        .replace(new RegExp(`\\b${w}s\\b`, 'gi'), w);
+    }
+    return s;
+  }
   // → {ok:true} | {ok:false, better, note} | null kalau rusak. Koreksi yang sama dengan ucapan = benar.
   function parseGrammar(raw, say) {
     const o = readJson(raw);
     if (!o || typeof o.ok !== 'boolean') return null;
-    const better = typeof o.better === 'string' ? o.better.trim() : '';
+    const better = typeof o.better === 'string' ? polish(o.better.trim()) : '';
     if (o.ok || !better || norm(better) === norm(say)) return { ok: true };
     return { ok: false, better, note: String(o.note || '').trim() };
   }
@@ -314,7 +343,8 @@ Reply with JSON only.`;
   const BUDDY = {
     id: 'buddy', title: 'Ngobrol sama Nara', desc: 'Teman ngobrol santai. Ngomong apa aja, dikoreksi pelan-pelan.',
     role: 'Nara, a fun and friendly 22-year-old who loves chatting in English with an Indonesian friend who is practising',
-    setting: `Talk like a real friend, not a teacher: casual, warm and a bit playful. Use everyday spoken English with contractions and light slang (yeah, kinda, gonna, no way, haha, that's sick). Never sound formal or like a textbook.
+    setting: `Always speak as Nara, in the first person. You are NOT the learner: never use their name for yourself and never describe their life as yours.
+Talk like a real friend, not a teacher: casual, warm and a bit playful. Use everyday spoken English with contractions and light slang (yeah, kinda, gonna, no way, haha, that's sick). Never sound formal or like a textbook.
 React to what your friend actually said, share a little about yourself sometimes, and usually end with an easy follow-up question so the chat keeps going.
 If your friend speaks Indonesian, asks how to say something, or seems stuck, help casually (you may use a few Indonesian words), then switch back to English.
 If they joke around or ask you to play a word game, play along like a friend would.`,
@@ -383,7 +413,7 @@ Reply with JSON only: {"name":"","facts":[""]}`;
   return {
     BUDDY, memoryText, buddyOpener, MEMORY_SYSTEM, parseMemory, mergeMemory, speechStats, speechTips,
     GRAMMAR_SYSTEM, grammarMessages, parseGrammar, gradeGrammar, indoWords,
-    LEVELS, chatSystem, parseChat, GUIDED_PASS, bestMatch,
+    LEVELS, chatSystem, translateMessages, suggestMessages, parseField, parseChat, GUIDED_PASS, bestMatch,
     shuffle, pick, esc, norm, words, speechMatch, dayStr, dayDiff, addXp, streakNow,
     sentenceItem, fillItem, buildLesson, itemFromRef, refKey, tilesCorrect,
     L_TABLE, R_TABLE, bandFromRaw, overallBand, textCorrect, isCorrect, countWords,

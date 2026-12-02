@@ -52,9 +52,12 @@
     voices = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)).sort((a, b) => rank(b) - rank(a));
   }
   if (HAS_TTS) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+  // Skor: cocok jenis suaranya dulu, lalu utamakan suara Google/"Natural" (jauh lebih manusiawi daripada suara Microsoft lama).
   const voiceFor = (who) => {
-    const hint = who === 'M' ? /\bmale|david|mark|guy|george|james|ryan|daniel|christopher|eric/i : who === 'W' ? /female|zira|samantha|aria|jenny|susan|hazel|libby|sonia|michelle/i : null;
-    return (hint && voices.find((v) => hint.test(v.name) && !(who === 'M' && /female/i.test(v.name)))) || voices[who === 'M' && voices.length > 1 ? 1 : 0];
+    const want = who === 'M' ? /Google UK English Male|Natural.*(Guy|Davis|Andrew|Brian|Christopher|Eric)|\b(David|Mark|Daniel|George|James|Ryan)\b|\bmale/i
+      : who === 'W' ? /Google US English|Google UK English Female|Natural.*(Aria|Jenny|Emma|Ava|Michelle|Sonia)|Samantha|\b(Zira|Susan|Hazel|Libby)\b|female/i : null;
+    const score = (v) => (want && want.test(v.name) && !(who === 'M' && /female/i.test(v.name)) ? 10 : 0) + (/natural|online|google/i.test(v.name) ? 3 : 0) + (/en[-_]US/i.test(v.lang) ? 1 : 0);
+    return voices.slice().sort((a, b) => score(b) - score(a))[0];
   };
   // Resolve true kalau selesai diucapkan tanpa disela ucapan lain (dipakai mode lisan otomatis).
   let sayToken = 0;
@@ -615,18 +618,21 @@
   const aiReady = () => (st.engine === 'gemini' ? !!st.key : st.engine === 'ollama' ? true : gpuOk !== false);
   const engineName = () => (st.engine === 'gemini' ? 'Gemini' : st.engine === 'ollama' ? `Ollama ${st.ollamaModel}` : `AI lokal ${localModel().name}`);
   // Ollama: model yang sudah terpasang di laptop, jalan di GPU NVIDIA lewat CUDA.
-  async function ollamaComplete(messages, { schema, temperature = 0.7, max = 300 } = {}) {
+  async function ollamaComplete(messages, { schema, temperature = 0.7, max = 300, signal } = {}) {
     let r;
     try {
       r = await fetch(`${OLLAMA}/api/chat`, {
         method: 'POST',
-        body: JSON.stringify({ model: st.ollamaModel, stream: false, think: false, format: schema, options: { temperature, num_predict: max, num_ctx: 4096 }, messages }),
+        signal,
+        body: JSON.stringify({ model: st.ollamaModel, stream: false, think: false, format: schema, keep_alive: '30m', options: { temperature, num_predict: max, num_ctx: 4096 }, messages }),
       });
-    } catch { throw new Error('NO_OLLAMA'); }
+    } catch (e) { if (e.name === 'AbortError') throw e; throw new Error('NO_OLLAMA'); }
     if (!r.ok) throw new Error(`Ollama nolak (${r.status}): ${(await r.text()).slice(0, 160)}`);
     const d = await r.json();
     return (d.message && d.message.content) || '';
   }
+  // Muat model ke GPU duluan (sambil sapaan diucapkan) biar balasan pertama nggak nunggu loading.
+  const ollamaWarm = () => fetch(`${OLLAMA}/api/chat`, { method: 'POST', body: JSON.stringify({ model: st.ollamaModel, stream: false, think: false, keep_alive: '30m', options: { num_predict: 1 }, messages: [{ role: 'user', content: 'hi' }] }) }).catch(() => {});
   const aiComplete = (messages, opts) => (st.engine === 'ollama' ? ollamaComplete(messages, opts) : localComplete(messages, opts));
   const local = { engine: null, id: null, loading: null, progress: null, queue: Promise.resolve() };
   let webllmMod = null;
@@ -845,7 +851,10 @@
     required: ['reply', 'translation', 'suggestions'],
   };
   // Skema JSON untuk AI lokal (WebLLM memaksa keluaran mengikuti skema ini).
-  const REPLY_SCHEMA = { type: 'object', properties: { reply: { type: 'string' }, translation: { type: 'string' }, suggestions: { type: 'array', items: { type: 'string' } } }, required: ['reply', 'translation', 'suggestions'] };
+  // AI lokal cuma nulis balasan (3× lebih cepat); terjemahan & saran dibuat terpisah kalau diminta.
+  const REPLY_SCHEMA = { type: 'object', properties: { reply: { type: 'string' } }, required: ['reply'] };
+  const TR_SCHEMA = { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] };
+  const SUG_SCHEMA = { type: 'object', properties: { suggestions: { type: 'array', items: { type: 'string' } } }, required: ['suggestions'] };
   const GRAMMAR_SCHEMA = { type: 'object', properties: { ok: { type: 'boolean' }, better: { type: 'string' }, note: { type: 'string' } }, required: ['ok', 'better', 'note'] };
   const MEMORY_SCHEMA = { type: 'object', properties: { name: { type: 'string' }, facts: { type: 'array', items: { type: 'string' } } }, required: ['name', 'facts'] };
   const NUDGES = [
@@ -897,6 +906,7 @@
         .catch((e) => { if (t !== ui.talk) return; t.loading = null; t.err = friendlyAiError(e); t.engineErr = true; rerender(); });
       return;
     }
+    if (mode === 'ai' && st.engine === 'ollama') ollamaWarm();
     rerender();
     speakThenListen(sc.opener);
   }
@@ -939,11 +949,13 @@
     const recent = t.msgs.map((m, i) => ({ m, i })).slice(-2);
     const caps = recent.map(({ m, i }) => (m.who === 'ai'
       ? `<div class="cap them"><b>${esc(partnerName(t) === 'Dia' ? t.sc.title : 'Nara')}</b><p lang="en">${esc(m.text)}</p>
-          <div class="bub-tools">${HAS_TTS ? `<button data-act="talk-say" data-i="${i}" aria-label="Putar lagi">${I.speaker}</button>` : ''}${m.tr ? `<button class="link" data-act="talk-tr" data-i="${i}">${m.showTr ? 'Tutup terjemahan' : 'Terjemahan'}</button>` : ''}</div>
-          ${m.showTr ? `<p class="tr">${esc(m.tr)}</p>` : ''}</div>`
+          <div class="bub-tools">${HAS_TTS ? `<button data-act="talk-say" data-i="${i}" aria-label="Putar lagi">${I.speaker}</button>` : ''}${m.tr || st.engine !== 'gemini' ? `<button class="link" data-act="talk-tr" data-i="${i}" ${m.trLoading ? 'disabled' : ''}>${m.trLoading ? 'Nerjemahin…' : m.showTr ? 'Tutup terjemahan' : 'Terjemahan'}</button>` : ''}</div>
+          ${m.showTr && m.tr ? `<p class="tr">${esc(m.tr)}</p>` : ''}</div>`
       : `<div class="cap me"><b>Kamu</b><p lang="en">${esc(m.text)}</p></div>${corrHtml(m)}`)).join('');
     const sugs = t.suggestions.length && !t.ended && !t.busy
-      ? `<div class="sugs" aria-label="Contoh jawaban">${t.suggestions.map((s, i) => `<button class="chip" lang="en" data-act="talk-sug" data-i="${i}">${esc(s)}</button>`).join('')}</div>` : '';
+      ? `<div class="sugs" aria-label="Contoh jawaban">${t.suggestions.map((s, i) => `<button class="chip" lang="en" data-act="talk-sug" data-i="${i}">${esc(s)}</button>`).join('')}</div>`
+      : !t.ended && !t.busy && !t.loading && st.engine !== 'gemini' && t.msgs.length
+        ? `<div class="sugs"><button class="chip" data-act="talk-suggest" ${t.sugLoading ? 'disabled' : ''}>${t.sugLoading ? 'Nyari contoh jawaban…' : 'Bingung jawab apa? Kasih contoh'}</button></div>` : '';
     const bar = t.ended
       ? '<button class="btn primary wide" data-act="talk-end">Lihat hasil</button>'
       : `${sugs}${errHtml(t)}${t.typing ? inputHtml(t) : ''}
@@ -1064,6 +1076,7 @@
   }
   async function replyChat() {
     const t = ui.talk;
+    if (t.grammarCtl) t.grammarCtl.abort(); // Ollama ngerjain satu permintaan sekali jalan: balasan Nara didahulukan
     Object.assign(t, { busy: true, err: '', retry: false, engineErr: false });
     ui.mood = 'thinking';
     rerender();
@@ -1087,13 +1100,13 @@
         });
         r = C.parseChat(raw, me ? me.text : '');
       } else {
-        const msgs = [{ role: 'system', content: C.chatSystem(t.sc, st.level, { withCorrection: false, memory }) }, { role: 'user', content: '(The chat starts.)' }];
+        const msgs = [{ role: 'system', content: C.chatSystem(t.sc, st.level, { withCorrection: false, memory, lean: true }) }, { role: 'user', content: '(The chat starts.)' }];
         for (const m of hist.slice(-14)) {
           const role = m.who === 'ai' ? 'assistant' : 'user';
           const last = msgs[msgs.length - 1];
           if (last.role === role) last.content += '\n' + m.text; else msgs.push({ role, content: m.text });
         }
-        r = C.parseChat(await aiComplete(msgs, { schema: REPLY_SCHEMA, temperature: 0.8, max: 260 }), me ? me.text : '');
+        r = C.parseChat(await aiComplete(msgs, { schema: REPLY_SCHEMA, temperature: 0.7, max: 120 }), me ? me.text : '');
       }
       if (t !== ui.talk) return;
       if (!r) throw new Error('Balasan AI nggak kebaca. Coba lagi.');
@@ -1103,7 +1116,7 @@
       rerender();
       speakThenListen(r.reply);
       // AI lokal: koreksi grammar jalan terpisah sambil Nara ngomong (lebih akurat buat model kecil).
-      if (st.engine !== 'gemini' && me && !me.checked) localGrammar(t, me);
+      if (st.engine !== 'gemini') checkPending(t);
     } catch (e) {
       if (t !== ui.talk) return;
       Object.assign(t, { busy: false, err: friendlyAiError(e), retry: true, engineErr: true });
@@ -1111,14 +1124,32 @@
       rerender();
     }
   }
+  // Cek grammar kalimat yang belum dicek (yang terbaru dulu), satu per satu sambil Nara ngomong.
+  async function checkPending(t) {
+    if (t.grammarCtl) return;
+    const todo = t.msgs.filter((m) => m.who === 'me' && !m.checked && !m.checking).slice(-8).reverse();
+    for (const me of todo) {
+      if (t !== ui.talk || t.busy) return;
+      await localGrammar(t, me);
+    }
+  }
+  // me.checked = hasilnya sudah ada; me.checking = lagi jalan. Yang dibatalkan tetap belum dicek dan diulang nanti.
   async function localGrammar(t, me) {
-    me.checked = true;
+    me.checking = true;
+    const ctl = new AbortController();
+    t.grammarCtl = ctl;
     try {
-      const g = C.parseGrammar(await aiComplete(C.grammarMessages(me.text), { schema: GRAMMAR_SCHEMA, temperature: 0, max: 160 }), me.text);
+      const g = C.parseGrammar(await aiComplete(C.grammarMessages(me.text), { schema: GRAMMAR_SCHEMA, temperature: 0, max: 160, signal: ctl.signal }), me.text);
+      me.checked = true;
       if (!g || g.ok || t !== ui.talk) return;
       addCorrection(t, me, { better: g.better, note: g.note });
       if (!ui.rec) rerender(); // jangan ganggu teks yang lagi kamu ucapkan; muncul di giliran berikutnya
-    } catch { /* koreksi gagal nggak boleh menghentikan obrolan */ }
+    } catch (e) {
+      if (!(e && e.name === 'AbortError')) me.checked = true; // gagal beneran: jangan diulang terus
+    } finally {
+      me.checking = false;
+      if (t.grammarCtl === ctl) t.grammarCtl = null;
+    }
   }
   function guidedAnswer(text) {
     const t = ui.talk;
@@ -1158,6 +1189,7 @@
   function endTalk() {
     const t = ui.talk;
     stopAll();
+    if (t.grammarCtl) t.grammarCtl.abort();
     const mine = t.msgs.filter((m) => m.who === 'me' && !m.skipped);
     if (!mine.length) return home('talk');
     const earned = t.mode === 'guided' ? (t.ended ? 10 : 0) : mine.length >= 3 ? 10 : 0;
@@ -1169,13 +1201,14 @@
       ? [['Langsung pas', `${t.good}/${n}`], ['Giliran selesai', `${Math.min(t.i, n)}/${n}`]]
       : [['Durasi', `${mins} mnt`], ['Giliran', stats.turns], ['Tempo', stats.wpm ? `${stats.wpm}/mnt` : '–'], ['Kata/giliran', stats.avgWords], ['Kata pengisi', stats.fillers], ['Diam lama', stats.slowStarts + t.silences]];
     const tips = t.mode === 'ai' ? C.speechTips(stats, t.silences) : [];
-    const corr = t.corrections.length
+    const pending = t.mode === 'ai' && st.engine !== 'gemini' ? t.msgs.filter((m) => m.who === 'me' && !m.checked) : [];
+    const corrList = (left) => (t.corrections.length
       ? `<h4>Koreksi selama ngobrol</h4><ul class="fixes">${t.corrections.map((f) => `<li><s lang="en">${esc(f.from)}</s><span lang="en">${esc(f.to)}</span>${f.why ? `<small>${esc(f.why)}</small>` : ''}</li>`).join('')}</ul>`
-      : t.mode === 'ai' ? '<p>Nggak ada kalimat yang perlu dikoreksi.</p>' : '';
+      : t.mode === 'ai' && !left ? '<p>Nggak ada kalimat yang perlu dikoreksi.</p>' : '') + (left ? `<p class="fine">Lagi ngecek ${left} kalimat lagi…</p>` : '');
+    const corr = `<div id="corr-list">${corrList(pending.length)}</div>`;
     const wantAi = t.mode === 'ai' && mine.length >= 2 && aiReady();
     const buddy = t.sc.id === 'buddy';
     const transcript = t.msgs.filter((m) => !m.nudge).map((m) => `${m.who === 'ai' ? (buddy ? 'Nara' : 'Partner') : 'Learner'}: ${m.text}`).join('\n');
-    if (buddy) st.memory = C.mergeMemory(st.memory, {}, t.corrections.map((c) => ({ from: c.from, to: c.to, note: c.why })));
     save();
     $app.innerHTML = `<div class="screen result">
       <header class="lbar"><button class="icon-btn" data-act="home-talk" aria-label="Tutup">${I.x}</button><div class="gtitle">Review ngobrol<small>${esc(t.sc.title)}${earned ? ` · +${earned} XP` : ''}</small></div><span></span></header>
@@ -1193,6 +1226,21 @@
       <footer class="foot"><button class="btn primary wide" data-act="talk" data-id="${t.sc.id}" data-mode="${t.mode}">Ngobrol lagi</button><button class="btn wide" data-act="home-talk">Kembali</button></footer></div>`;
     ui.talk = null;
     window.scrollTo(0, 0);
+    finishReview(t, pending, corrList, { wantAi, buddy, transcript });
+  }
+  // Habis sesi: tuntasin cek grammar yang ketunda dulu, baru nilai band dan catat memori.
+  async function finishReview(t, pending, corrList, { wantAi, buddy, transcript }) {
+    for (let i = 0; i < pending.length; i++) {
+      const me = pending[i];
+      try {
+        const g = C.parseGrammar(await aiComplete(C.grammarMessages(me.text), { schema: GRAMMAR_SCHEMA, temperature: 0, max: 160 }), me.text);
+        me.checked = true;
+        if (g && !g.ok) addCorrection(t, me, { better: g.better, note: g.note });
+      } catch { /* lewati kalimat ini */ }
+      const box = $app.querySelector('#corr-list');
+      if (box) box.innerHTML = corrList(pending.length - i - 1);
+    }
+    if (buddy) { st.memory = C.mergeMemory(st.memory, {}, t.corrections.map((c) => ({ from: c.from, to: c.to, note: c.why }))); save(); }
     if (wantAi) {
       runAi('speaking', '', transcript, ['FC', 'LR', 'GRA'], null, 'Dinilai dari transkrip obrolan; pronunciation tidak dinilai.');
       if (buddy) updateMemory(transcript);
@@ -1324,7 +1372,30 @@
     'talk-mic': () => talkMic(),
     'talk-send': () => { const el = $app.querySelector('#talk-in'); if (el) talkAnswer(el.value); },
     'talk-say': (el) => { const t = ui.talk; say([[voiceOf(t), t.msgs[+el.dataset.i].text]], talkRate()); },
-    'talk-tr': (el) => { const m = ui.talk.msgs[+el.dataset.i]; m.showTr = !m.showTr; rerender(); },
+    'talk-tr': (el) => {
+      const t = ui.talk;
+      const m = t.msgs[+el.dataset.i];
+      m.showTr = !m.showTr;
+      if (m.showTr && !m.tr && !m.trLoading) {
+        m.trLoading = true;
+        aiComplete(C.translateMessages(m.text), { schema: TR_SCHEMA, temperature: 0.2, max: 120 })
+          .then((raw) => { m.tr = C.parseField(raw, 'id') || '(Terjemahan gagal dibuat, coba lagi.)'; })
+          .catch((e) => { m.tr = friendlyAiError(e); })
+          .finally(() => { m.trLoading = false; if (t === ui.talk && !ui.rec) rerender(); });
+      }
+      rerender();
+    },
+    'talk-suggest': () => {
+      const t = ui.talk;
+      const last = [...t.msgs].reverse().find((m) => m.who === 'ai');
+      if (!last || t.sugLoading) return;
+      t.sugLoading = true;
+      rerender();
+      aiComplete(C.suggestMessages(last.text, st.level), { schema: SUG_SCHEMA, temperature: 0.7, max: 80 })
+        .then((raw) => { t.suggestions = C.parseField(raw, 'suggestions') || []; })
+        .catch((e) => { t.err = friendlyAiError(e); })
+        .finally(() => { t.sugLoading = false; if (t === ui.talk && !ui.rec) rerender(); });
+    },
     'talk-sug': (el) => {
       const t = ui.talk;
       const s = t.suggestions[+el.dataset.i];

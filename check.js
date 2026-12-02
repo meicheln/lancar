@@ -130,4 +130,16 @@ const ss = C.speechStats([{ text: 'um I think it is good', ms: 3000, wait: 5000 
 ok(ss.turns === 2 && ss.fillers === 1 && ss.slowStarts === 1 && ss.wpm === 120, 'statistik bicara');
 ok(C.speechTips({ turns: 3, wpm: 70, avgWords: 3, fillers: 4, slowStarts: 2 }).length === 4 && C.speechTips({ turns: 3, wpm: 130, avgWords: 9, fillers: 0, slowStarts: 0 })[0].includes('ngalir'), 'saran cara ngomong');
 
+ok(C.parseGrammar('{"ok":false,"better":"My lecturer gave us many homeworks.","note":""}', 'my lecturer give us many homework').better === 'My lecturer gave us a lot of homework.', 'homeworks dibetulkan');
+ok(C.parseGrammar('{"ok":false,"better":"The informations is useful.","note":""}', 'x').better === 'The information is useful.', 'informations dibetulkan');
+ok(C.parseGrammar('{"ok":false,"better":"I did my homework.","note":""}', 'i do my homework').better === 'I did my homework.', 'kata yang sudah benar nggak diubah');
+
+// ---------- AI lokal ramping: terjemahan & saran dibuat terpisah ----------
+const lean = C.chatSystem(C.BUDDY, 'intermediate', { withCorrection: false, lean: true });
+ok(lean.includes('{"reply"') && !lean.includes('"translation"') && !lean.includes('"suggestions"'), 'prompt ramping cuma minta balasan');
+ok(C.parseChat('{"reply":"Nice!"}').reply === 'Nice!' && C.parseChat('{"reply":"Nice!"}').suggestions.length === 0, 'balasan ramping kebaca');
+ok(C.parseField('{"id":"Keren!"}', 'id') === 'Keren!' && C.parseField('{"id":""}', 'id') === null && C.parseField('rusak', 'id') === null, 'parse terjemahan');
+ok(C.parseField('{"suggestions":["\\"Yeah!\\"","Not really.","Maybe."]}', 'suggestions').join('|') === 'Yeah!|Not really.', 'parse saran: buang kutip, maksimal 2');
+ok(C.translateMessages('Hi').length === 2 && C.suggestMessages('How are you?', 'beginner')[0].content.includes('A2'), 'pesan terjemahan & saran');
+
 console.log(`OK: ${n} cek lolos`);
