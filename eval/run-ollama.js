@@ -12,7 +12,7 @@ async function check(say) {
     method: 'POST',
     body: JSON.stringify({
       model, stream: false, think: false, format: SCHEMA,
-      options: { temperature: 0, num_ctx: 4096 },
+      options: { temperature: 0, num_ctx: 4096, num_batch: 128, num_gpu: 99 },
       messages: C.grammarMessages(say),
     }),
   });

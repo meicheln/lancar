@@ -618,21 +618,32 @@
   const aiReady = () => (st.engine === 'gemini' ? !!st.key : st.engine === 'ollama' ? true : gpuOk !== false);
   const engineName = () => (st.engine === 'gemini' ? 'Gemini' : st.engine === 'ollama' ? `Ollama ${st.ollamaModel}` : `AI lokal ${localModel().name}`);
   // Ollama: model yang sudah terpasang di laptop, jalan di GPU NVIDIA lewat CUDA.
+  // Harus sama di semua panggilan, kalau beda Ollama muat ulang model (±10 detik).
+  // num_gpu 99 = semua lapisan di GPU: 11,7 → 38 token/detik di GTX 1650 4 GB. num_batch kecil = cek grammar cepat berhenti kalau user bales.
+  // shortcut: cuma buat qwen3.5 2B/4B yang udah diukur muat di 4 GB; model lain ikut pembagian otomatis Ollama.
+  const ollamaOpts = (o) => ({ num_ctx: 4096, num_batch: 128, ...(/^qwen3\.5:[24]b/.test(st.ollamaModel) && { num_gpu: 99 }), ...o });
   async function ollamaComplete(messages, { schema, temperature = 0.7, max = 300, signal } = {}) {
     let r;
     try {
       r = await fetch(`${OLLAMA}/api/chat`, {
         method: 'POST',
         signal,
-        body: JSON.stringify({ model: st.ollamaModel, stream: false, think: false, format: schema, keep_alive: '30m', options: { temperature, num_predict: max, num_ctx: 4096 }, messages }),
+        body: JSON.stringify({ model: st.ollamaModel, stream: false, think: false, format: schema, keep_alive: '30m', options: ollamaOpts({ temperature, num_predict: max }), messages }),
       });
     } catch (e) { if (e.name === 'AbortError') throw e; throw new Error('NO_OLLAMA'); }
     if (!r.ok) throw new Error(`Ollama nolak (${r.status}): ${(await r.text()).slice(0, 160)}`);
     const d = await r.json();
     return (d.message && d.message.content) || '';
   }
-  // Muat model ke GPU duluan (sambil sapaan diucapkan) biar balasan pertama nggak nunggu loading.
-  const ollamaWarm = () => fetch(`${OLLAMA}/api/chat`, { method: 'POST', body: JSON.stringify({ model: st.ollamaModel, stream: false, think: false, keep_alive: '30m', options: { num_predict: 1 }, messages: [{ role: 'user', content: 'hi' }] }) }).catch(() => {});
+  const memoryOf = (sc) => (sc.id === 'buddy' ? C.memoryText(st.memory) : '');
+  // Prompt karakter buat AI lokal. Dipakai balasan dan pemanasan: awalan yang persis sama nggak dihitung ulang sama Ollama.
+  const leanStart = (sc) => [{ role: 'system', content: C.chatSystem(sc, st.level, { withCorrection: false, memory: memoryOf(sc), lean: true }) }, { role: 'user', content: '(The chat starts.)' }];
+  // Muat model + karakter ke GPU duluan biar balasan pertama nggak nunggu loading.
+  const ollamaWarm = (sc) => fetch(`${OLLAMA}/api/chat`, { method: 'POST', body: JSON.stringify({ model: st.ollamaModel, stream: false, think: false, keep_alive: '30m', options: ollamaOpts({ num_predict: 1 }), messages: leanStart(sc) }) }).catch(() => {});
+  // Situs online ke Ollama di laptop: Chrome nanya izin sekali, dan fetch menggantung sampai pop-up-nya dijawab.
+  const needsAllow = async () => !['localhost', '127.0.0.1'].includes(location.hostname)
+    && (await navigator.permissions?.query({ name: 'loopback-network' }).catch(() => null))?.state === 'prompt';
+  const ALLOW_HINT = 'Tinggal satu langkah: Chrome lagi nanya izin akses ke aplikasi di laptop ini. Klik Izinkan di pop-up dekat address bar. Nggak kelihatan? Klik ikon di kiri alamat situs, lalu nyalakan izinnya.';
   const aiComplete = (messages, opts) => (st.engine === 'ollama' ? ollamaComplete(messages, opts) : localComplete(messages, opts));
   const local = { engine: null, id: null, loading: null, progress: null, queue: Promise.resolve() };
   let webllmMod = null;
@@ -906,12 +917,27 @@
         .catch((e) => { if (t !== ui.talk) return; t.loading = null; t.err = friendlyAiError(e); t.engineErr = true; rerender(); });
       return;
     }
-    if (mode === 'ai' && st.engine === 'ollama') ollamaWarm();
+    if (mode === 'ai' && st.engine === 'ollama') { startOllama(t); return; }
     rerender();
     speakThenListen(sc.opener);
   }
+  // Pastikan Ollama kejangkau sebelum Nara nyapa, biar user nggak ngomong panjang dulu baru ketahuan error.
+  async function startOllama(t) {
+    if (await needsAllow()) Object.assign(t, { busy: true, err: ALLOW_HINT, engineErr: true });
+    if (t !== ui.talk) return;
+    rerender();
+    const ok = await fetch(`${OLLAMA}/api/tags`).then((r) => r.ok, () => false);
+    if (t !== ui.talk) return;
+    if (t.busy || !ok) {
+      Object.assign(t, { busy: false, err: ok ? '' : friendlyAiError(new Error('NO_OLLAMA')), engineErr: !ok });
+      rerender();
+    }
+    if (!ok) return;
+    ollamaWarm(t.sc);
+    speakThenListen(t.sc.opener);
+  }
   const rerender = () => { if (ui.talk) (ui.talk.mode === 'ai' ? renderVoice : renderTalk)(); };
-  const moodText = (t, m) => ({
+  const moodText = (t, m) => (t.busy && t.engineErr ? 'Nunggu izin dari Chrome…' : {
     speaking: `${partnerName(t)} lagi ngomong…`,
     listening: 'Giliran kamu, ngomong aja…',
     thinking: `${partnerName(t)} lagi mikir…`,
@@ -1081,7 +1107,6 @@
     ui.mood = 'thinking';
     rerender();
     const me = [...t.msgs].reverse().find((m) => m.who === 'me');
-    const memory = t.sc.id === 'buddy' ? C.memoryText(st.memory) : '';
     const hist = t.msgs.filter((m) => !m.nudge);
     try {
       let r;
@@ -1093,14 +1118,14 @@
           if (last.role === role) last.parts[0].text += '\n' + m.text; else contents.push({ role, parts: [{ text: m.text }] });
         }
         const raw = await callGemini({
-          systemInstruction: { parts: [{ text: C.chatSystem(t.sc, st.level, { memory }) }] },
+          systemInstruction: { parts: [{ text: C.chatSystem(t.sc, st.level, { memory: memoryOf(t.sc) }) }] },
           contents,
           // thinkingBudget 0: tanpa "mikir" biar balasan cepat; ini percakapan, bukan penilaian.
           generationConfig: { responseMimeType: 'application/json', responseSchema: CHAT_SCHEMA, temperature: 0.7, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } },
         });
         r = C.parseChat(raw, me ? me.text : '');
       } else {
-        const msgs = [{ role: 'system', content: C.chatSystem(t.sc, st.level, { withCorrection: false, memory, lean: true }) }, { role: 'user', content: '(The chat starts.)' }];
+        const msgs = leanStart(t.sc);
         for (const m of hist.slice(-14)) {
           const role = m.who === 'ai' ? 'assistant' : 'user';
           const last = msgs[msgs.length - 1];
@@ -1300,6 +1325,7 @@
   }
   async function refreshOllama() {
     const box = () => $app.querySelector('#ollama-models');
+    if (await needsAllow() && box()) box().innerHTML = `<p class="warn">${esc(ALLOW_HINT)}</p>`;
     try {
       const d = await fetch(`${OLLAMA}/api/tags`).then((r) => r.json());
       const names = (d.models || []).map((m) => m.name).filter((n) => !/embed/i.test(n));
@@ -1331,7 +1357,11 @@
 
   // ---------- event ----------
   const ACT = {
-    tab: (el) => home(el.dataset.tab),
+    tab: (el) => {
+      home(el.dataset.tab);
+      // Model dingin butuh ±15 detik, jadi mulai dimuat sejak tab Ngobrol dibuka (kecuali itu bakal memunculkan pop-up izin).
+      if (el.dataset.tab === 'talk' && st.engine === 'ollama') needsAllow().then((ask) => ask || ollamaWarm(C.BUDDY));
+    },
     settings: () => settings(),
     home: () => home(),
     'home-ielts': () => home('ielts'),
