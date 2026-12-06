@@ -641,9 +641,13 @@
   // Muat model + karakter ke GPU duluan biar balasan pertama nggak nunggu loading.
   const ollamaWarm = (sc) => fetch(`${OLLAMA}/api/chat`, { method: 'POST', body: JSON.stringify({ model: st.ollamaModel, stream: false, think: false, keep_alive: '30m', options: ollamaOpts({ num_predict: 1 }), messages: leanStart(sc) }) }).catch(() => {});
   // Situs online ke Ollama di laptop: Chrome nanya izin sekali, dan fetch menggantung sampai pop-up-nya dijawab.
-  const needsAllow = async () => !['localhost', '127.0.0.1'].includes(location.hostname)
-    && (await navigator.permissions?.query({ name: 'loopback-network' }).catch(() => null))?.state === 'prompt';
+  const loopbackState = async () => (['localhost', '127.0.0.1'].includes(location.hostname) ? 'granted'
+    : (await navigator.permissions?.query({ name: 'loopback-network' }).catch(() => null))?.state);
+  const needsAllow = async () => (await loopbackState()) === 'prompt';
   const ALLOW_HINT = 'Tinggal satu langkah: Chrome lagi nanya izin akses ke aplikasi di laptop ini. Klik Izinkan di pop-up dekat address bar. Nggak kelihatan? Klik ikon di kiri alamat situs, lalu nyalakan izinnya.';
+  // Chrome juga ngeblok sendiri kalau pop-up-nya beberapa kali ditutup tanpa dijawab.
+  const BLOCKED_HINT = 'Chrome lagi ngeblok situs ini buat akses Ollama di laptop. Klik ikon di kiri alamat situs, nyalakan izin akses aplikasi/jaringan lokal di perangkat ini, lalu muat ulang halaman.';
+  const ollamaError = async () => ((await loopbackState()) === 'denied' ? BLOCKED_HINT : friendlyAiError(new Error('NO_OLLAMA')));
   const aiComplete = (messages, opts) => (st.engine === 'ollama' ? ollamaComplete(messages, opts) : localComplete(messages, opts));
   const local = { engine: null, id: null, loading: null, progress: null, queue: Promise.resolve() };
   let webllmMod = null;
@@ -929,7 +933,7 @@
     const ok = await fetch(`${OLLAMA}/api/tags`).then((r) => r.ok, () => false);
     if (t !== ui.talk) return;
     if (t.busy || !ok) {
-      Object.assign(t, { busy: false, err: ok ? '' : friendlyAiError(new Error('NO_OLLAMA')), engineErr: !ok });
+      Object.assign(t, { busy: false, err: ok ? '' : await ollamaError(), engineErr: !ok });
       rerender();
     }
     if (!ok) return;
@@ -1333,7 +1337,8 @@
       if (!names.includes(st.ollamaModel)) { st.ollamaModel = names.find((n) => /qwen3\.5:4b/.test(n)) || names[0]; save(); }
       if (box()) box().innerHTML = names.map((n) => `<button class="model ${st.ollamaModel === n ? 'on' : ''}" data-act="ollama-model" data-id="${esc(n)}" aria-pressed="${st.ollamaModel === n}"><b>${esc(n)}</b>${/4b/i.test(n) ? '<span>Disarankan: 100% di ujian koreksi grammar.</span>' : /2b/i.test(n) ? '<span>Lebih cepat, koreksi ±85% akurat.</span>' : ''}</button>`).join('');
     } catch {
-      if (box()) box().innerHTML = `<p class="warn">${esc(friendlyAiError(new Error('NO_OLLAMA')))}</p>`;
+      const msg = await ollamaError();
+      if (box()) box().innerHTML = `<p class="warn">${esc(msg)}</p>`;
     }
   }
   function prepareLocal() {
