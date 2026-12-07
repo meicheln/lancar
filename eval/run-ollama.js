@@ -1,7 +1,7 @@
-// Uji koreksi grammar pakai Ollama lokal: node eval/run-ollama.js qwen3.5:4b [holdout] [notes]
+// Uji koreksi grammar pakai Ollama lokal: node eval/run-ollama.js qwen3.5:4b [set|holdout|hard|hard-holdout] [notes]
 // Prompt dan few-shot diambil dari core.js (sama persis dengan yang dipakai app di browser).
 const C = require('../core.js');
-const SET = require(process.argv[3] === 'holdout' ? './grammar-holdout.js' : './grammar-set.js');
+const SET = require(`./grammar-${process.argv[3] || 'set'}.js`); // set | holdout | hard | hard-holdout
 
 const model = process.argv[2] || 'qwen3.5:4b';
 const SCHEMA = { type: 'object', properties: { ok: { type: 'boolean' }, better: { type: 'string' }, note: { type: 'string' } }, required: ['ok', 'better', 'note'] };

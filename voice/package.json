@@ -1,0 +1,8 @@
+{
+  "name": "lancar-voice",
+  "private": true,
+  "type": "module",
+  "description": "Suara Nara (Kokoro TTS) di laptop buat Lancar",
+  "scripts": { "start": "node server.mjs" },
+  "dependencies": { "kokoro-js": "1.2.1" }
+}

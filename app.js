@@ -59,31 +59,74 @@
     const score = (v) => (want && want.test(v.name) && !(who === 'M' && /female/i.test(v.name)) ? 10 : 0) + (/natural|online|google/i.test(v.name) ? 3 : 0) + (/en[-_]US/i.test(v.lang) ? 1 : 0);
     return voices.slice().sort((a, b) => score(b) - score(a))[0];
   };
+  // Suara natural: Kokoro di laptop (voice/server.mjs). Kalau nggak nyala, pakai suara bawaan browser.
+  const VOICE = 'http://localhost:8880';
+  const KVOICE = { W: 'af_heart', M: 'am_michael', '': 'af_heart' };
+  let kokoro = false;
+  let stopVoice = () => {};
+  // Kokoro nggak punya kontrol emosi, jadi suasana kalimat dibawa lewat tempo: heboh agak cepat, prihatin agak pelan.
+  const moodSpeed = (p) => (/\b(sorry|oh no|aw+|poor thing|that's (so |really )?(sad|tough|rough))\b/i.test(p) ? 0.9 : /!|^(haha|wow|no way|omg|yay|ooh)\b/i.test(p) ? 1.06 : 1);
+  function hush() {
+    stopVoice();
+    if (HAS_TTS) speechSynthesis.cancel();
+  }
   // Resolve true kalau selesai diucapkan tanpa disela ucapan lain (dipakai mode lisan otomatis).
   let sayToken = 0;
   function say(lines, rate = 1) {
     const my = ++sayToken;
+    hush();
+    // Dipecah per kalimat: Chrome suka motong ucapan panjang, dan Kokoro bisa muter kalimat pertama selagi sisanya dibuat. Emoji dibuang.
+    const parts = (typeof lines === 'string' ? [['', lines]] : lines || []).flatMap(([who, text]) => text.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
+      .split(/(?<=[.!?])\s+/).filter((x) => x.trim()).map((p) => [who, p]));
+    if (!parts.length) return Promise.resolve(false);
+    return kokoro ? sayKokoro(parts, rate, my) : saySynth(parts, rate, my);
+  }
+  async function sayKokoro(parts, rate, my) {
+    const ctrl = new AbortController();
+    let audio = null;
+    let stopped = false;
+    let done = 0;
+    stopVoice = () => { stopped = true; ctrl.abort(); if (audio) audio.pause(); };
+    // Semua kalimat diminta sekaligus. Server ngerjain urut, jadi kalimat pertama siap ±0,8 detik dan sisanya nyusul selagi diputar.
+    const wavs = parts.map(([who, p]) => fetch(`${VOICE}/tts`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctrl.signal,
+      body: JSON.stringify({ text: p, voice: KVOICE[who] || KVOICE[''], speed: Math.min(1.5, Math.max(0.5, rate * moodSpeed(p))) }),
+    }).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`tts ${r.status}`)))));
+    wavs.forEach((w) => w.catch(() => {}));
+    try {
+      for (const w of wavs) {
+        const blob = await w;
+        if (stopped || my !== sayToken) return false;
+        audio = new Audio(URL.createObjectURL(blob));
+        await new Promise((ok, bad) => { audio.onended = audio.onpause = ok; audio.onerror = bad; audio.play().catch(bad); });
+        URL.revokeObjectURL(audio.src);
+        if (stopped || my !== sayToken) return false;
+        done++;
+      }
+      return true;
+    } catch (e) {
+      if (stopped || my !== sayToken) return false;
+      // Server mati di tengah jalan → seterusnya suara browser. Diblok autoplay → cuma kali ini.
+      if (e?.name !== 'NotAllowedError') kokoro = false;
+      return saySynth(parts.slice(done), rate, my);
+    }
+  }
+  function saySynth(parts, rate, my) {
     return new Promise((resolve) => {
-      if (!HAS_TTS || !lines) return resolve(false);
-      speechSynthesis.cancel();
-      const list = typeof lines === 'string' ? [['', lines]] : lines;
+      if (!HAS_TTS) return resolve(false);
       let last = null;
       let chars = 0;
-      for (const [who, text] of list) {
-        // Chrome suka motong ucapan panjang, jadi dipecah per kalimat. Emoji dibuang biar nggak ikut dibacain.
-        for (const part of text.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').split(/(?<=[.!?])\s+/).filter((x) => x.trim())) {
-          const u = new SpeechSynthesisUtterance(part);
-          u.lang = 'en-US';
-          u.rate = rate;
-          const v = voiceFor(who);
-          if (v) u.voice = v;
-          u.pitch = who === 'M' ? 0.9 : who === 'W' ? 1.1 : 1;
-          speechSynthesis.speak(u);
-          last = u;
-          chars += part.length;
-        }
+      for (const [who, part] of parts) {
+        const u = new SpeechSynthesisUtterance(part);
+        u.lang = 'en-US';
+        u.rate = rate;
+        const v = voiceFor(who);
+        if (v) u.voice = v;
+        u.pitch = who === 'M' ? 0.9 : who === 'W' ? 1.1 : 1;
+        speechSynthesis.speak(u);
+        last = u;
+        chars += part.length;
       }
-      if (!last) return resolve(false);
       // onend kadang nggak pernah datang di Chrome, jadi ada batas waktu cadangan.
       const backup = setTimeout(() => resolve(my === sayToken), 4000 + (chars * 110) / rate);
       last.onend = last.onerror = () => { clearTimeout(backup); resolve(my === sayToken); };
@@ -132,7 +175,7 @@
     clearInterval(timer);
     timer = null;
     sayToken++;
-    if (HAS_TTS) speechSynthesis.cancel();
+    hush();
     const r = ui.rec;
     ui.rec = null; // onEnd yang telat bakal lihat ini dan diam
     ui.afterRec = null;
@@ -382,7 +425,7 @@
   function lessonMic() {
     if (!SR || ui.answered) return;
     if (ui.listening) { if (ui.rec) ui.rec.stop(); return; }
-    if (HAS_TTS) speechSynthesis.cancel();
+    hush();
     Object.assign(ui, { micErr: '', listening: true });
     const h = recognize({
       onText: (final, _interim, alts) => { if (final) { ui.heard = final; ui.heardAlts = alts; } },
@@ -469,7 +512,7 @@
       const ans = collect();
       grp.results.push({ g, ans });
       grp.checked = true;
-      if (HAS_TTS) speechSynthesis.cancel();
+      hush();
       g.set.qs.forEach((q, i) => {
         const ok = C.isCorrect(q, ans[i]);
         const li = $app.querySelector('#q' + i);
@@ -486,7 +529,7 @@
     }
     grp.results.push({ g, ans: collect() });
     if (grp.gi < grp.groups.length - 1) {
-      if (HAS_TTS) speechSynthesis.cancel();
+      hush();
       grp.gi++;
       renderGroup();
     } else finishGroups();
@@ -644,6 +687,8 @@
   const loopbackState = async () => (['localhost', '127.0.0.1'].includes(location.hostname) ? 'granted'
     : (await navigator.permissions?.query({ name: 'loopback-network' }).catch(() => null))?.state);
   const needsAllow = async () => (await loopbackState()) === 'prompt';
+  // Server suara dicek cuma kalau akses ke laptop udah diizinkan, biar pengunjung lain nggak dapat pop-up izin.
+  loopbackState().then((x) => x === 'granted' && fetch(`${VOICE}/health`)).then((r) => { kokoro = !!r?.ok; }, () => {});
   const ALLOW_HINT = 'Tinggal satu langkah: Chrome lagi nanya izin akses ke aplikasi di laptop ini. Klik Izinkan di pop-up dekat address bar. Nggak kelihatan? Klik ikon di kiri alamat situs, lalu nyalakan izinnya.';
   // Chrome juga ngeblok sendiri kalau pop-up-nya beberapa kali ditutup tanpa dijawab.
   const BLOCKED_HINT = 'Chrome lagi ngeblok situs ini buat akses Ollama di laptop. Klik ikon di kiri alamat situs, nyalakan izin akses aplikasi/jaringan lokal di perangkat ini, lalu muat ulang halaman.';
@@ -807,7 +852,7 @@
     const a = ui.sp.answers[ui.sp.i];
     a.text = $app.querySelector('#sp-text').value.trim();
     const base = a.text ? a.text + ' ' : '';
-    if (HAS_TTS) speechSynthesis.cancel();
+    hush();
     ui.recording = true;
     ui.recStart = Date.now();
     const h = recognize({
@@ -1035,7 +1080,7 @@
     if (!SR || !t || t.busy || t.ended || t.loading) return;
     if (ui.rec) { ui.rec.stop(); return; }
     sayToken++;
-    if (HAS_TTS) speechSynthesis.cancel();
+    hush();
     Object.assign(t, { err: '', lastErr: '' });
     const turn = { start: Date.now(), first: 0, last: 0 };
     const h = recognize({
@@ -1321,6 +1366,7 @@
           <p>Dipakai buat ngobrol sama Nara, roleplay AI, dan feedback Writing/Speaking.</p>
           <div class="seg">${engineChips}</div>
           ${{ local: localCard, ollama: ollamaCard, gemini: geminiCard }[st.engine]}</section>
+        <section class="card"><h2>Suara</h2><p class="fine">${kokoro ? 'Suara natural aktif: Kokoro jalan di laptop ini, temponya ikut suasana kalimat.' : 'Lagi pakai suara bawaan browser. Buat suara yang lebih hidup di laptop, jalankan <b>voice/suara-nara.cmd</b> dari folder Lancar.'}</p></section>
         <section class="card"><h2>Yang diingat Nara</h2>${memList}<p class="fine">Tersimpan di browser ini saja.</p></section>
         <section class="card"><h2>Data</h2><p class="fine">Progres (XP, streak, pelajaran, band) tersimpan di browser ini saja. Ganti HP atau browser berarti mulai dari nol.</p></section>
       </section></div>`;

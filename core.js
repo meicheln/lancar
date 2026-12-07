@@ -280,13 +280,18 @@ ${correction}${extras}`;
   // ---------- AI lokal: cek grammar terpisah dari balasan (model kecil lebih akurat kalau tugasnya satu) ----------
   const GRAMMAR_SYSTEM = `You check one message from an Indonesian learner of English in a casual chat with a friend.
 Decide whether it has a real grammar or vocabulary mistake, or contains Indonesian words.
-Casual English is fine and is NOT a mistake: contractions, slang (lol, gonna, wanna, kinda, tbh, idk), dropped subjects ("gonna watch a movie"), short answers, and missing capital letters or punctuation (the text comes from speech recognition).
+Casual English is fine and is NOT a mistake: contractions, slang (lol, gonna, wanna, kinda, tbh, idk), a dropped subject at the very start ("gonna watch a movie", "sounds good"), short answers, and missing capital letters or punctuation (the text comes from speech recognition).
+But a missing verb is a real mistake even in casual speech: "I happy", "the weather so hot" need am/is/are, and "I studying" needs am.
 Check especially the mistakes Indonesian speakers often make:
 - tense with time words: yesterday / last ... / ago → past tense; "since" or "for" + time → present perfect (have lived, have been); after did/didn't → base verb
 - he/she/it or a singular noun + present verb needs -s; "am/is/are" + base verb is wrong; "very like" is wrong; do/does/did + can/will is wrong (Can you...?)
 - there is + plural; double comparatives (more taller); a/an
 - prepositions: in/on/at with dates and times, listen to, go there (not "go to there"), discuss (no "about")
-- word pairs learners mix up: borrow/lend, say/tell; plural and uncountable nouns (homework, information, news)
+- word pairs learners mix up: borrow/lend, say/tell; plural and uncountable nouns (homework, information, news); plural after two/three/many (two weeks)
+- he/she/his/her must match the person: my sister → she, my brother → he
+- questions need do/does/did or a helper verb before the subject: "where do you live?", not "where you live?"
+- after when/if/before/after about the future, use the present, not will: "when I arrive"
+- word choice: do homework (not make), turn on the light (not open), join the club (no "with"), let's go (no "we"), used to + verb, bored = how you feel / boring = what makes you feel it
 If there is a mistake: ok=false, better = the whole message fixed with the smallest change that keeps the meaning and casual tone, note = one short casual sentence in Indonesian: quote the wrong words first, then the correct rule. Explain only real mistakes, never style changes like contractions.
 If the message contains Indonesian words (a hint line lists them): ok=false, better = how a native speaker would casually say the whole thing in English, note = "Versi Inggrisnya gini."
 If it is fine: ok=true, better="", note="".
@@ -304,6 +309,10 @@ Reply with JSON only.`;
     ['nanti malam aku mau main game', { ok: false, better: "I'm gonna play games tonight.", note: 'Versi Inggrisnya gini.' }],
     ['He arrived at Monday.', { ok: false, better: 'He arrived on Monday.', note: "Hari pakai 'on': on Monday." }],
     ['She is work at a bank.', { ok: false, better: 'She works at a bank.', note: "'is work' salah: 'is' nggak dipakai bareng kata kerja biasa, jadi she works (atau she's working)." }],
+    ['my room so messy right now', { ok: false, better: 'My room is so messy right now.', note: "'room so messy' kurang kata kerja: perlu 'is', jadi my room is so messy." }],
+    ['my mom is a chef, he cooks really well', { ok: false, better: 'My mom is a chef, she cooks really well.', note: "'he' salah: mom itu perempuan, jadi pakai 'she'." }],
+    ['how often you go to the gym', { ok: false, better: 'How often do you go to the gym?', note: "'how often you go' salah: pertanyaan butuh 'do' sebelum 'you': how often do you go?" }],
+    ['been there, done that', { ok: true, better: '', note: '' }],
     ['Do you can come tomorrow?', { ok: false, better: 'Can you come tomorrow?', note: "'do you can' salah: 'can' udah kata bantu, jadi 'do' dibuang: Can you...?" }],
   ];
   const grammarMessages = (say) => [
