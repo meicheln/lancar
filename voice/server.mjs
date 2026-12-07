@@ -9,6 +9,12 @@ const PORT = 8880;
 const ORIGINS = new Set(['https://meicheln.github.io', 'http://localhost:4180', 'http://127.0.0.1:4180']);
 const VOICES = new Set(['af_heart', 'af_bella', 'am_michael', 'am_fenrir']);
 
+// Udah nyala dari Startup? Jangan muat model 400 MB dua kali.
+if (await fetch(`http://127.0.0.1:${PORT}/health`).then((r) => r.ok, () => false)) {
+  console.log('Suara Nara udah jalan (otomatis dari Startup). Jendela ini boleh ditutup.');
+  process.exit(0);
+}
+
 // fp32, bukan q8: q8 di onnxruntime CPU malah 3× lebih lambat (RTF 1,3 vs 0,4).
 const tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'fp32', device: 'cpu' });
 let queue = Promise.resolve(); // satu-satu: kalimat diminta sekaligus, tapi dikerjain urut biar kalimat pertama cepat siap
