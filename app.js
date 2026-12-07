@@ -15,7 +15,7 @@
   // ---------- data tersimpan ----------
   const fresh = () => ({
     xp: 0, streak: 0, lastDay: null, daily: {}, done: {}, mistakes: [], goal: 30, ielts: [], key: '', draft: '', wPrompt: null,
-    level: 'intermediate', autoTalk: true, engine: 'local', localModel: 'Qwen3.5-2B-q4f16_1-MLC', ollamaModel: 'qwen3.5:4b', memory: { name: '', facts: [], weak: [] },
+    level: 'intermediate', autoTalk: true, micLang: 'en-US', engine: 'local', localModel: 'Qwen3.5-2B-q4f16_1-MLC', ollamaModel: 'qwen3.5:4b', memory: { name: '', facts: [], weak: [] },
   });
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* private mode: jalan tanpa simpan */ }
@@ -47,9 +47,14 @@
 
   // ---------- suara ----------
   let voices = [];
+  let idVoice = null;
   function loadVoices() {
     const rank = (v) => (/en[-_]US/i.test(v.lang) ? 2 : /en[-_]GB/i.test(v.lang) ? 1 : 0) + (/google|natural|online/i.test(v.name) ? 2 : 0);
-    voices = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)).sort((a, b) => rank(b) - rank(a));
+    const all = speechSynthesis.getVoices();
+    voices = all.filter((v) => /^en/i.test(v.lang)).sort((a, b) => rank(b) - rank(a));
+    // Balasan Nara yang berbahasa Indonesia dibaca suara Indonesia (Kokoro cuma bisa Inggris).
+    const good = (v) => (/google|natural|online/i.test(v.name) ? 1 : 0);
+    idVoice = all.filter((v) => /^id/i.test(v.lang)).sort((a, b) => good(b) - good(a))[0] || null;
   }
   if (HAS_TTS) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
   // Skor: cocok jenis suaranya dulu, lalu utamakan suara Google/"Natural" (jauh lebih manusiawi daripada suara Microsoft lama).
@@ -75,52 +80,60 @@
   function say(lines, rate = 1) {
     const my = ++sayToken;
     hush();
-    // Dipecah per kalimat: Chrome suka motong ucapan panjang, dan Kokoro bisa muter kalimat pertama selagi sisanya dibuat. Emoji dibuang.
-    const parts = (typeof lines === 'string' ? [['', lines]] : lines || []).flatMap(([who, text]) => text.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
-      .split(/(?<=[.!?])\s+/).filter((x) => x.trim()).map((p) => [who, p]));
+    // Dipecah per bahasa (contoh Inggris dalam kutip tetap suara Inggris), lalu per kalimat: Chrome suka motong ucapan panjang,
+    // dan Kokoro bisa muter kalimat pertama selagi sisanya dibuat. Emoji dibuang.
+    const parts = (typeof lines === 'string' ? [['', lines]] : lines || []).flatMap(([who, text, lang]) => C.voiceParts(text.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, ''), lang)
+      .flatMap(({ text: s, lang }) => s.split(/(?<=[.!?])\s+/).filter((x) => x.trim()).map((p) => [who, p, lang])));
     if (!parts.length) return Promise.resolve(false);
-    return kokoro ? sayKokoro(parts, rate, my) : saySynth(parts, rate, my);
+    return speak(parts, rate, my);
   }
-  async function sayKokoro(parts, rate, my) {
+  async function speak(parts, rate, my) {
     const ctrl = new AbortController();
     let audio = null;
     let stopped = false;
-    let done = 0;
     stopVoice = () => { stopped = true; ctrl.abort(); if (audio) audio.pause(); };
-    // Semua kalimat diminta sekaligus. Server ngerjain urut, jadi kalimat pertama siap ±0,8 detik dan sisanya nyusul selagi diputar.
-    const wavs = parts.map(([who, p]) => fetch(`${VOICE}/tts`, {
+    const live = () => !stopped && my === sayToken;
+    // Kalimat Inggris diminta ke Kokoro sekaligus. Server ngerjain urut, jadi kalimat pertama siap ±0,8 detik dan sisanya nyusul selagi diputar.
+    const wavs = parts.map(([who, p, lang]) => (kokoro && lang === 'en' ? fetch(`${VOICE}/tts`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctrl.signal,
       body: JSON.stringify({ text: p, voice: KVOICE[who] || KVOICE[''], speed: Math.min(1.5, Math.max(0.5, rate * moodSpeed(p))) }),
-    }).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`tts ${r.status}`)))));
-    wavs.forEach((w) => w.catch(() => {}));
-    try {
-      for (const w of wavs) {
-        const blob = await w;
-        if (stopped || my !== sayToken) return false;
-        audio = new Audio(URL.createObjectURL(blob));
-        await new Promise((ok, bad) => { audio.onended = audio.onpause = ok; audio.onerror = bad; audio.play().catch(bad); });
-        URL.revokeObjectURL(audio.src);
-        if (stopped || my !== sayToken) return false;
-        done++;
+    }).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`tts ${r.status}`)))) : null));
+    wavs.forEach((w) => w && w.catch(() => {}));
+    for (let i = 0; i < parts.length;) {
+      if (wavs[i] && kokoro) {
+        try {
+          const blob = await wavs[i];
+          if (!live()) return false;
+          audio = new Audio(URL.createObjectURL(blob));
+          await new Promise((ok, bad) => { audio.onended = audio.onpause = ok; audio.onerror = bad; audio.play().catch(bad); });
+          URL.revokeObjectURL(audio.src);
+          if (!live()) return false;
+          i++;
+          continue;
+        } catch (e) {
+          if (!live()) return false;
+          // Server mati di tengah jalan → seterusnya suara browser. Diblok autoplay → cuma kalimat ini.
+          if (e?.name !== 'NotAllowedError') kokoro = false;
+        }
       }
-      return true;
-    } catch (e) {
-      if (stopped || my !== sayToken) return false;
-      // Server mati di tengah jalan → seterusnya suara browser. Diblok autoplay → cuma kali ini.
-      if (e?.name !== 'NotAllowedError') kokoro = false;
-      return saySynth(parts.slice(done), rate, my);
+      // Kalimat berikutnya yang nggak lewat Kokoro diantre sekaligus ke suara browser.
+      let j = i + 1;
+      while (j < parts.length && !(wavs[j] && kokoro)) j++;
+      if (!(await saySynth(parts.slice(i, j), rate, my)) || !live()) return false;
+      i = j;
     }
+    return true;
   }
   function saySynth(parts, rate, my) {
     return new Promise((resolve) => {
       if (!HAS_TTS) return resolve(false);
       let last = null;
       let chars = 0;
-      for (const [who, part] of parts) {
+      for (const [who, part, lang] of parts) {
         const u = new SpeechSynthesisUtterance(part);
-        u.lang = 'en-US';
+        u.lang = lang === 'id' ? 'id-ID' : 'en-US';
         u.rate = rate;
-        const v = voiceFor(who);
+        const v = lang === 'id' ? idVoice : voiceFor(who);
         if (v) u.voice = v;
         u.pitch = who === 'M' ? 0.9 : who === 'W' ? 1.1 : 1;
         speechSynthesis.speak(u);
@@ -140,9 +153,9 @@
     'no-speech': 'Nggak kedengeran apa-apa. Coba lagi lebih dekat ke mic.',
     'audio-capture': 'Mic nggak ketemu.',
   };
-  function recognize({ continuous = false, interim = continuous, onText, onEnd, onError }) {
+  function recognize({ continuous = false, interim = continuous, lang = 'en-US', onText, onEnd, onError }) {
     const r = new SR();
-    r.lang = 'en-US';
+    r.lang = lang;
     r.continuous = continuous;
     r.interimResults = interim;
     r.maxAlternatives = 3;
@@ -988,7 +1001,7 @@
   const rerender = () => { if (ui.talk) (ui.talk.mode === 'ai' ? renderVoice : renderTalk)(); };
   const moodText = (t, m) => (t.busy && t.engineErr ? 'Nunggu izin dari Chrome…' : {
     speaking: `${partnerName(t)} lagi ngomong…`,
-    listening: 'Giliran kamu, ngomong aja…',
+    listening: t.mode === 'ai' && st.micLang === 'id-ID' ? 'Giliran kamu, ngomong aja (bahasa Indonesia)…' : 'Giliran kamu, ngomong aja…',
     thinking: `${partnerName(t)} lagi mikir…`,
   }[m] || (t.ended ? 'Obrolan selesai.' : t.engineErr ? 'Nara belum bisa jawab, cek pesan di bawah.' : SR ? (st.autoTalk ? 'Siap dengerin kamu.' : 'Ketuk mic buat ngomong.') : 'Ketik balasanmu.'));
   function setMood(m) {
@@ -999,20 +1012,22 @@
     if (s && ui.talk) s.textContent = moodText(ui.talk, m);
   }
   // Mode lisan otomatis (bebas tangan): begitu lawan bicara selesai ngomong, mic langsung nyala.
-  async function speakThenListen(text) {
+  async function speakThenListen(text, lang) {
     const t = ui.talk;
     setMood('speaking');
-    const fresh = await say([[voiceOf(t), text]], talkRate());
+    const fresh = await say([[voiceOf(t), text, lang]], talkRate());
     if (t !== ui.talk) return;
     setMood(t.busy ? 'thinking' : 'idle');
     if (fresh && st.autoTalk && SR && !t.ended && !t.busy && !ui.rec && !t.loading) talkMic();
   }
+  const lng = (s) => (C.isIndo(s) ? 'id' : 'en');
+  const langOf = (m) => m.lang || lng(m.text); // balasan Nara bawa bahasanya sendiri (lihat replyChat)
   const corrHtml = (m) => (m.corr ? `<div class="corr"><b>Lebih natural:</b> <span lang="en">${esc(m.corr.better)}</span>${m.corr.note ? `<small>${esc(m.corr.note)}</small>` : ''}</div>` : '');
   const bubbleHtml = (m, i) => (m.who === 'ai'
-    ? `<div class="bubble ai"><p lang="en">${esc(m.text)}</p>
-        <div class="bub-tools">${HAS_TTS ? `<button data-act="talk-say" data-i="${i}" aria-label="Putar lagi">${I.speaker}</button>` : ''}${m.tr ? `<button class="link" data-act="talk-tr" data-i="${i}">${m.showTr ? 'Tutup terjemahan' : 'Terjemahan'}</button>` : ''}</div>
+    ? `<div class="bubble ai"><p lang="${langOf(m)}">${esc(m.text)}</p>
+        <div class="bub-tools">${HAS_TTS ? `<button data-act="talk-say" data-i="${i}" aria-label="Putar lagi">${I.speaker}</button>` : ''}${m.tr && langOf(m) === 'en' ? `<button class="link" data-act="talk-tr" data-i="${i}">${m.showTr ? 'Tutup terjemahan' : 'Terjemahan'}</button>` : ''}</div>
         ${m.showTr ? `<p class="tr">${esc(m.tr)}</p>` : ''}</div>`
-    : `<div class="bubble me ${m.skipped ? 'skip' : m.ok === true ? 'hit' : m.ok === false ? 'miss' : ''}"><p lang="en">${esc(m.text)}</p></div>${corrHtml(m)}`);
+    : `<div class="bubble me ${m.skipped ? 'skip' : m.ok === true ? 'hit' : m.ok === false ? 'miss' : ''}"><p lang="${lng(m.text)}">${esc(m.text)}</p></div>${corrHtml(m)}`);
   const errHtml = (t) => (t.err ? `<p class="talk-err" role="status">${esc(t.err)}${t.retry ? ' <button class="link" data-act="talk-retry">Coba lagi</button>' : ''}${t.engineErr ? ' <button class="link" data-act="settings">Ganti mesin AI</button>' : ''}</p>` : '');
   const inputHtml = (t) => `<div class="inputrow">
       <input id="talk-in" lang="en" autocomplete="off" spellcheck="false" placeholder="${SR ? 'Ketik kalau lagi nggak bisa ngomong…' : 'Ketik balasanmu…'}" aria-label="Balasanmu" ${t.busy ? 'disabled' : ''}>
@@ -1023,10 +1038,10 @@
     const mood = t.loading ? 'thinking' : ui.rec ? 'listening' : t.busy ? 'thinking' : ui.mood || 'idle';
     const recent = t.msgs.map((m, i) => ({ m, i })).slice(-2);
     const caps = recent.map(({ m, i }) => (m.who === 'ai'
-      ? `<div class="cap them"><b>${esc(partnerName(t) === 'Dia' ? t.sc.title : 'Nara')}</b><p lang="en">${esc(m.text)}</p>
-          <div class="bub-tools">${HAS_TTS ? `<button data-act="talk-say" data-i="${i}" aria-label="Putar lagi">${I.speaker}</button>` : ''}${m.tr || st.engine !== 'gemini' ? `<button class="link" data-act="talk-tr" data-i="${i}" ${m.trLoading ? 'disabled' : ''}>${m.trLoading ? 'Nerjemahin…' : m.showTr ? 'Tutup terjemahan' : 'Terjemahan'}</button>` : ''}</div>
+      ? `<div class="cap them"><b>${esc(partnerName(t) === 'Dia' ? t.sc.title : 'Nara')}</b><p lang="${langOf(m)}">${esc(m.text)}</p>
+          <div class="bub-tools">${HAS_TTS ? `<button data-act="talk-say" data-i="${i}" aria-label="Putar lagi">${I.speaker}</button>` : ''}${(m.tr || st.engine !== 'gemini') && langOf(m) === 'en' ? `<button class="link" data-act="talk-tr" data-i="${i}" ${m.trLoading ? 'disabled' : ''}>${m.trLoading ? 'Nerjemahin…' : m.showTr ? 'Tutup terjemahan' : 'Terjemahan'}</button>` : ''}</div>
           ${m.showTr && m.tr ? `<p class="tr">${esc(m.tr)}</p>` : ''}</div>`
-      : `<div class="cap me"><b>Kamu</b><p lang="en">${esc(m.text)}</p></div>${corrHtml(m)}`)).join('');
+      : `<div class="cap me"><b>Kamu</b><p lang="${lng(m.text)}">${esc(m.text)}</p></div>${corrHtml(m)}`)).join('');
     const sugs = t.suggestions.length && !t.ended && !t.busy
       ? `<div class="sugs" aria-label="Contoh jawaban">${t.suggestions.map((s, i) => `<button class="chip" lang="en" data-act="talk-sug" data-i="${i}">${esc(s)}</button>`).join('')}</div>`
       : !t.ended && !t.busy && !t.loading && st.engine !== 'gemini' && t.msgs.length
@@ -1035,7 +1050,8 @@
       ? '<button class="btn primary wide" data-act="talk-end">Lihat hasil</button>'
       : `${sugs}${errHtml(t)}${t.typing ? inputHtml(t) : ''}
         <div class="ctrl">
-          <button class="icon-btn kb ${t.typing ? 'on' : ''}" data-act="talk-type" aria-label="${t.typing ? 'Tutup papan ketik' : 'Ketik'}" aria-pressed="${t.typing}">${I.keyboard}</button>
+          <div class="ctrl-l"><button class="icon-btn kb ${t.typing ? 'on' : ''}" data-act="talk-type" aria-label="${t.typing ? 'Tutup papan ketik' : 'Ketik'}" aria-pressed="${t.typing}">${I.keyboard}</button>
+            ${SR ? `<button class="chip lang" data-act="talk-lang" aria-label="Bahasa mic: ${st.micLang === 'id-ID' ? 'Indonesia' : 'Inggris'}. Ketuk buat ganti.">${st.micLang === 'id-ID' ? 'ID' : 'EN'}</button>` : ''}</div>
           ${SR ? `<button class="mic-big ${ui.rec ? 'rec' : ''}" data-act="talk-mic" aria-label="${ui.rec ? 'Stop' : 'Bicara'}" ${t.busy || t.loading ? 'disabled' : ''}>${I.mic}</button>` : '<span></span>'}
           ${SR && HAS_TTS ? `<button class="chip ${st.autoTalk ? 'on' : ''}" data-act="talk-hands" aria-pressed="${st.autoTalk}">${st.autoTalk ? 'Bebas tangan' : 'Tekan bicara'}</button>` : '<span></span>'}
         </div>`;
@@ -1085,6 +1101,7 @@
     const turn = { start: Date.now(), first: 0, last: 0 };
     const h = recognize({
       interim: true,
+      lang: t.mode === 'ai' ? st.micLang : 'en-US',
       onText: (final, interim) => {
         if (ui.rec !== h) return;
         const now = Date.now();
@@ -1141,7 +1158,7 @@
     if (ui.rec) { const r = ui.rec; ui.rec = null; r.stop(); }
     if (t.mode === 'guided') return guidedAnswer(text);
     if (!spoken) t.turns.push({ text, ms: 0, wait: 0 });
-    t.msgs.push({ who: 'me', text });
+    t.msgs.push({ who: 'me', text, checked: C.isIndo(text) }); // nanya/ngobrol pakai bahasa Indonesia bukan kesalahan grammar
     t.suggestions = [];
     replyChat();
   }
@@ -1157,6 +1174,7 @@
     rerender();
     const me = [...t.msgs].reverse().find((m) => m.who === 'me');
     const hist = t.msgs.filter((m) => !m.nudge);
+    const langHint = me ? C.langHint(me.text) : ''; // bahasa balasan ngikutin pesan terakhirmu
     try {
       let r;
       if (st.engine === 'gemini') {
@@ -1166,6 +1184,7 @@
           const last = contents[contents.length - 1];
           if (last.role === role) last.parts[0].text += '\n' + m.text; else contents.push({ role, parts: [{ text: m.text }] });
         }
+        if (contents[contents.length - 1].role === 'user') contents[contents.length - 1].parts[0].text += langHint;
         const raw = await callGemini({
           systemInstruction: { parts: [{ text: C.chatSystem(t.sc, st.level, { memory: memoryOf(t.sc) }) }] },
           contents,
@@ -1180,15 +1199,18 @@
           const last = msgs[msgs.length - 1];
           if (last.role === role) last.content += '\n' + m.text; else msgs.push({ role, content: m.text });
         }
+        if (msgs[msgs.length - 1].role === 'user') msgs[msgs.length - 1].content += langHint;
         r = C.parseChat(await aiComplete(msgs, { schema: REPLY_SCHEMA, temperature: 0.7, max: 120 }), me ? me.text : '');
       }
       if (t !== ui.talk) return;
       if (!r) throw new Error('Balasan AI nggak kebaca. Coba lagi.');
-      if (r.correction && me) addCorrection(t, me, r.correction);
-      t.msgs.push({ who: 'ai', text: r.reply, tr: r.translation });
+      if (r.correction && me && !C.isIndo(me.text)) addCorrection(t, me, r.correction);
+      const lang = C.replyLang(r.reply, !!me && C.isIndo(me.text));
+      const reply = C.tidyReply(r.reply, lang);
+      t.msgs.push({ who: 'ai', text: reply, tr: r.translation, lang });
       Object.assign(t, { suggestions: r.suggestions.slice(0, 2), ended: r.end, busy: false });
       rerender();
-      speakThenListen(r.reply);
+      speakThenListen(reply, lang);
       // AI lokal: koreksi grammar jalan terpisah sambil Nara ngomong (lebih akurat buat model kecil).
       if (st.engine !== 'gemini') checkPending(t);
     } catch (e) {
@@ -1266,10 +1288,11 @@
     if (t.grammarCtl) t.grammarCtl.abort();
     const mine = t.msgs.filter((m) => m.who === 'me' && !m.skipped);
     if (!mine.length) return home('talk');
-    const earned = t.mode === 'guided' ? (t.ended ? 10 : 0) : mine.length >= 3 ? 10 : 0;
+    const eng = mine.filter((m) => !C.isIndo(m.text)); // tempo, band dan XP cuma dari kalimat bahasa Inggris
+    const earned = t.mode === 'guided' ? (t.ended ? 10 : 0) : eng.length >= 3 ? 10 : 0;
     if (earned) C.addXp(st, earned, C.dayStr());
     const n = t.sc.script ? t.sc.script.length : 0;
-    const stats = C.speechStats(t.turns);
+    const stats = C.speechStats(t.turns.filter((x) => !C.isIndo(x.text)));
     const mins = Math.max(1, Math.round((Date.now() - t.started) / 60000));
     const facts = t.mode === 'guided'
       ? [['Langsung pas', `${t.good}/${n}`], ['Giliran selesai', `${Math.min(t.i, n)}/${n}`]]
@@ -1280,9 +1303,12 @@
       ? `<h4>Koreksi selama ngobrol</h4><ul class="fixes">${t.corrections.map((f) => `<li><s lang="en">${esc(f.from)}</s><span lang="en">${esc(f.to)}</span>${f.why ? `<small>${esc(f.why)}</small>` : ''}</li>`).join('')}</ul>`
       : t.mode === 'ai' && !left ? '<p>Nggak ada kalimat yang perlu dikoreksi.</p>' : '') + (left ? `<p class="fine">Lagi ngecek ${left} kalimat lagi…</p>` : '');
     const corr = `<div id="corr-list">${corrList(pending.length)}</div>`;
-    const wantAi = t.mode === 'ai' && mine.length >= 2 && aiReady();
+    const wantAi = t.mode === 'ai' && eng.length >= 2 && aiReady();
     const buddy = t.sc.id === 'buddy';
-    const transcript = t.msgs.filter((m) => !m.nudge).map((m) => `${m.who === 'ai' ? (buddy ? 'Nara' : 'Partner') : 'Learner'}: ${m.text}`).join('\n');
+    const wantMem = buddy && t.mode === 'ai' && mine.length >= 2 && aiReady();
+    const lineOf = (m) => `${m.who === 'ai' ? (buddy ? 'Nara' : 'Partner') : 'Learner'}: ${m.text}`;
+    const transcript = t.msgs.filter((m) => !m.nudge).map(lineOf).join('\n');
+    const scored = t.msgs.filter((m) => !m.nudge && langOf(m) === 'en').map(lineOf).join('\n');
     save();
     $app.innerHTML = `<div class="screen result">
       <header class="lbar"><button class="icon-btn" data-act="home-talk" aria-label="Tutup">${I.x}</button><div class="gtitle">Review ngobrol<small>${esc(t.sc.title)}${earned ? ` · +${earned} XP` : ''}</small></div><span></span></header>
@@ -1292,18 +1318,18 @@
           ${tips.length ? `<h4>Cara ngomongmu</h4><ul>${tips.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
           ${corr}
           ${t.mode === 'ai' ? '<p class="fine">Tempo dan jeda dihitung dari mic. Pengenal suara sering membuang "um/eh", jadi kata pengisi bisa kehitung lebih sedikit dari aslinya.</p>' : ''}
-          ${earned ? '' : `<p class="fine">${t.mode === 'ai' ? 'XP didapat kalau kamu ngomong minimal 3 kali.' : 'XP didapat kalau semua giliran selesai.'}</p>`}</section>
+          ${earned ? '' : `<p class="fine">${t.mode === 'ai' ? 'XP didapat kalau kamu ngomong bahasa Inggris minimal 3 kali.' : 'XP didapat kalau semua giliran selesai.'}</p>`}</section>
         ${wantAi ? `<section class="card fb-card" id="ai"><h3>Feedback AI</h3><p class="fine">Lagi dinilai ${esc(engineName())}…</p></section>` : ''}
-        ${buddy && wantAi ? '<section class="card fb-card" id="mem"><h3>Memori Nara</h3><p class="fine">Nara lagi nyatet obrolan ini…</p></section>' : ''}
+        ${wantMem ? '<section class="card fb-card" id="mem"><h3>Memori Nara</h3><p class="fine">Nara lagi nyatet obrolan ini…</p></section>' : ''}
         <details class="script"><summary>Transkrip</summary>${t.msgs.map((m) => `<p><b>${m.who === 'ai' ? esc(buddy ? 'Nara' : 'Lawan bicara') : 'Kamu'}:</b> <span lang="en">${esc(m.text)}</span></p>`).join('')}</details>
       </section>
       <footer class="foot"><button class="btn primary wide" data-act="talk" data-id="${t.sc.id}" data-mode="${t.mode}">Ngobrol lagi</button><button class="btn wide" data-act="home-talk">Kembali</button></footer></div>`;
     ui.talk = null;
     window.scrollTo(0, 0);
-    finishReview(t, pending, corrList, { wantAi, buddy, transcript });
+    finishReview(t, pending, corrList, { wantAi, wantMem, buddy, transcript, scored });
   }
   // Habis sesi: tuntasin cek grammar yang ketunda dulu, baru nilai band dan catat memori.
-  async function finishReview(t, pending, corrList, { wantAi, buddy, transcript }) {
+  async function finishReview(t, pending, corrList, { wantAi, wantMem, buddy, transcript, scored }) {
     for (let i = 0; i < pending.length; i++) {
       const me = pending[i];
       try {
@@ -1315,10 +1341,8 @@
       if (box) box.innerHTML = corrList(pending.length - i - 1);
     }
     if (buddy) { st.memory = C.mergeMemory(st.memory, {}, t.corrections.map((c) => ({ from: c.from, to: c.to, note: c.why }))); save(); }
-    if (wantAi) {
-      runAi('speaking', '', transcript, ['FC', 'LR', 'GRA'], null, 'Dinilai dari transkrip obrolan; pronunciation tidak dinilai.');
-      if (buddy) updateMemory(transcript);
-    }
+    if (wantAi) runAi('speaking', '', scored, ['FC', 'LR', 'GRA'], null, 'Dinilai dari kalimat bahasa Inggris di obrolan; pronunciation tidak dinilai.');
+    if (wantMem) updateMemory(transcript);
   }
 
   // ---------- pengaturan ----------
@@ -1452,7 +1476,7 @@
     'home-talk': () => home('talk'),
     'talk-mic': () => talkMic(),
     'talk-send': () => { const el = $app.querySelector('#talk-in'); if (el) talkAnswer(el.value); },
-    'talk-say': (el) => { const t = ui.talk; say([[voiceOf(t), t.msgs[+el.dataset.i].text]], talkRate()); },
+    'talk-say': (el) => { const t = ui.talk; const m = t.msgs[+el.dataset.i]; say([[voiceOf(t), m.text, m.lang]], talkRate()); },
     'talk-tr': (el) => {
       const t = ui.talk;
       const m = t.msgs[+el.dataset.i];
@@ -1484,6 +1508,13 @@
       const inp = $app.querySelector('#talk-in');
       if (inp) inp.value = s;
       say(s, talkRate()); // dengar dulu cara ngomongnya, terus tiru pakai mic atau langsung kirim
+    },
+    'talk-lang': () => {
+      st.micLang = st.micLang === 'id-ID' ? 'en-US' : 'id-ID';
+      save();
+      toast(st.micLang === 'id-ID' ? 'Mic dengerin bahasa Indonesia. Nara jawab pakai bahasa Indonesia.' : 'Mic dengerin bahasa Inggris lagi.');
+      // Mic yang lagi nyala diulang pakai bahasa baru (Chrome cuma bisa satu bahasa per sesi dengar).
+      if (ui.rec) { const r = ui.rec; ui.rec = null; r.stop(); setMood('idle'); rerender(); setTimeout(() => { if (!ui.rec) talkMic(); }, 300); } else rerender();
     },
     'talk-type': () => { const t = ui.talk; t.typing = !t.typing || !SR; rerender(); const el = $app.querySelector('#talk-in'); if (el) el.focus(); },
     'talk-hands': () => {

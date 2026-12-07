@@ -475,7 +475,8 @@ textarea:focus { outline: none; border-color: var(--ink); }
   background: var(--bg); border-top: 1px solid var(--line);
 }
 .ctrl { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-.ctrl .kb { justify-self: start; }
+.ctrl-l { justify-self: start; display: flex; align-items: center; gap: 6px; }
+.chip.lang { min-width: 44px; font-weight: 700; letter-spacing: .04em; }
 .ctrl .kb.on { color: var(--accent); }
 .ctrl .chip { justify-self: end; }
 .mic-big {

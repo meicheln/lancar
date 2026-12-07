@@ -225,7 +225,7 @@ ${text}`;
   // lean=true: cuma minta "reply" biar model lokal cepat; terjemahan & saran dibuat terpisah kalau diminta.
   function chatSystem(sc, level, { withCorrection = true, memory = '', lean = false } = {}) {
     const correction = withCorrection
-      ? `- If the learner's last message has a grammar, vocabulary or word-order mistake, or is written in Indonesian, set "correction" to {"better": a natural English version of what they meant, "note": a short explanation in Indonesian}. If the message is already correct and natural, leave "correction" out. Never correct capitalisation or punctuation: the text comes from speech recognition.\n`
+      ? `- If the learner's last message has a grammar, vocabulary or word-order mistake, or mixes Indonesian words into English, set "correction" to {"better": a natural English version of what they meant, "note": a short explanation in Indonesian}. If the message is already correct and natural, or is mostly Indonesian (they are asking or chatting in Indonesian), leave "correction" out. Never correct capitalisation or punctuation: the text comes from speech recognition.\n`
       : '- Never correct the learner inside your reply; corrections are shown to them separately.\n';
     const extras = lean
       ? 'Reply only with JSON: {"reply": "..."}'
@@ -297,8 +297,33 @@ If the message contains Indonesian words (a hint line lists them): ok=false, bet
 If it is fine: ok=true, better="", note="".
 Reply with JSON only.`;
   // Kata Indonesia yang hampir nggak mungkin berarti lain di kalimat Inggris. Dipakai buat ngasih petunjuk ke model kecil.
-  const INDO = new Set('aku kamu gue gua lo lu lagi banget bgt nggak ngga gak enggak engga udah sudah belum yang sama kemarin kemaren besok nanti malam pagi siang sore mau pengen ingin itu ini temen teman makan minum nonton laper lapar capek cape senang seneng sedih kuliah kampus habis abis pantai rumah kerja tidur pergi juga karena soalnya gimana bagaimana kenapa siapa kapan dimana bisa harus buat untuk aja saja dong sih deh kok nih tuh banyak sedikit bagus jelek enak susah gampang lucu marah takut main sekarang tadi kayak seperti'.split(' '));
+  const INDO = new Set('aku kamu gue gua lo lu lagi banget bgt nggak ngga gak enggak engga udah sudah belum yang sama kemarin kemaren besok nanti malam pagi siang sore mau pengen ingin itu ini temen teman makan minum nonton laper lapar capek cape senang seneng sedih kuliah kampus habis abis pantai rumah kerja tidur pergi juga karena soalnya gimana bagaimana kenapa siapa kapan dimana bisa harus buat untuk aja saja dong sih deh kok nih tuh banyak sedikit bagus jelek enak susah gampang lucu marah takut main sekarang tadi kayak seperti apa apakah cara bilang ngomong bicara tanya nanya jelasin jelaskan tolong beda bedanya arti artinya maksud maksudnya kalimat kata contoh contohnya inggris inggrisnya dalam pakai pake bukan tapi terus atau dengan kalau kalo bener benar betul boleh tau tahu ngerti paham gitu begitu kita kami mereka dia saya anda iya makasih kasih terima'.split(' '));
   const indoWords = (text) => [...new Set(norm(text).split(' ').filter((w) => INDO.has(w)))];
+  // Teks dalam kutip (dua, atau satu yang bukan apostrof kayak I'm) = contoh kalimat Inggris.
+  const QUOTED = /["“”][^"“”]*["“”]|(?<!\p{L})['‘].+?['’](?!\p{L})/gu;
+  // Pesan yang sebagian besar bahasa Indonesia (nanya/ngobrol pakai bahasa Indonesia), bukan kalimat Inggris yang keselip satu-dua kata.
+  function isIndo(text) {
+    const w = norm(String(text).replace(QUOTED, ' ')).split(' ').filter(Boolean);
+    return w.length > 0 && w.filter((x) => INDO.has(x)).length / w.length >= 0.4;
+  }
+  // Bahasa balasan Nara. Kalau diminta jawab bahasa Indonesia, cukup ada 2 kata Indonesia (penjelasan panjang banyak kata yang nggak ada di daftar).
+  const replyLang = (reply, askedIndo) => ((askedIndo ? indoWords(String(reply).replace(QUOTED, ' ')).length >= 2 : isIndo(reply)) ? 'id' : 'en');
+  // Petunjuk bahasa di pesan terakhir user: model kecil suka kebawa bahasa riwayat obrolan.
+  const langHint = (say) => (isIndo(say) ? '\n(Reply in casual Indonesian. Put English words and sentences in double quotes.)' : "\n(Reply in English. Don't correct their sentence: corrections are shown separately.)");
+  // Model kecil suka nulis *kata* ala markdown. Di jawaban bahasa Indonesia itu contoh Inggris → jadi kutip; selain itu bintangnya dibuang.
+  const tidyReply = (reply, lang) => String(reply).replace(/\*+([^*\n]+?)\*+/g, lang === 'id' ? '"$1"' : '$1').replace(/\*/g, '');
+  // Buat suara: balasan berbahasa Indonesia dibaca suara Indonesia, contoh Inggris dalam kutip tetap suara Inggris.
+  function voiceParts(text, lang = isIndo(text) ? 'id' : 'en') {
+    if (lang !== 'id') return [{ text, lang: 'en' }];
+    const out = [];
+    for (const s of String(text).split(new RegExp(`(${QUOTED.source})`, 'u')).map((x) => x.replace(/^[\s.,!?;:]+/, '').trim())) {
+      if (!/[\p{L}\p{N}]/u.test(s)) continue;
+      const p = /^["“”'‘]/.test(s) && !isIndo(s.slice(1, -1)) ? { text: s.slice(1, -1), lang: 'en' } : { text: s, lang: 'id' };
+      const last = out[out.length - 1];
+      if (last && last.lang === p.lang) last.text += ` ${p.text}`; else out.push(p); // digabung biar suaranya nggak putus-putus
+    }
+    return out;
+  }
   const grammarUser = (say) => { const id = indoWords(say); return id.length ? `${say}\n[Indonesian words: ${id.join(', ')}]` : say; };
   // Contoh sengaja beda dari kalimat di eval/grammar-set.js dan eval/grammar-holdout.js supaya skor ujiannya jujur.
   const GRAMMAR_SHOTS = [
@@ -357,7 +382,12 @@ Reply with JSON only.`;
     setting: `Always speak as Nara, in the first person. You are NOT the learner: never use their name for yourself and never describe their life as yours.
 Talk like a real friend, not a teacher: casual, warm and a bit playful. Use everyday spoken English with contractions. Your friend copies how you talk, so every sentence must be correct, complete and something a native speaker would really say. Simple words beat clever slang. Never sound formal or like a textbook.
 React to what your friend actually said, share a little about yourself sometimes, and usually end with an easy follow-up question so the chat keeps going.
-If your friend speaks Indonesian, asks how to say something, or seems stuck, help casually (you may use a few Indonesian words), then switch back to English.
+Answer in the language your friend uses. If they write in Indonesian, reply in casual Indonesian (pakai aku/kamu), still short and still as Nara. If they ask about English (how to say something, what a word means, grammar), answer with the English first, explain simply in Indonesian, and put every English word or sentence in double quotes. When they write in English, reply in English. If they seem stuck, help casually.
+Examples when they ask in Indonesian:
+Friend: bahasa inggrisnya ngantuk apa?
+Nara: Ngantuk itu "sleepy". Misalnya "I'm so sleepy right now." Kamu lagi ngantuk ya?
+Friend: gimana bilang aku udah kerja di sini dua tahun?
+Nara: Bilangnya "I've been working here for two years." Pakai "have been working" karena sampai sekarang kamu masih kerja di situ.
 If they joke around or ask you to play a word game, play along like a friend would.`,
   };
   // memori = {facts: [...], weak: [{from,to,note}]}
@@ -423,7 +453,7 @@ Reply with JSON only: {"name":"","facts":[""]}`;
 
   return {
     BUDDY, memoryText, buddyOpener, MEMORY_SYSTEM, parseMemory, mergeMemory, speechStats, speechTips,
-    GRAMMAR_SYSTEM, grammarMessages, parseGrammar, gradeGrammar, indoWords,
+    GRAMMAR_SYSTEM, grammarMessages, parseGrammar, gradeGrammar, indoWords, isIndo, replyLang, langHint, tidyReply, voiceParts,
     LEVELS, chatSystem, translateMessages, suggestMessages, parseField, parseChat, GUIDED_PASS, bestMatch,
     shuffle, pick, esc, norm, words, speechMatch, dayStr, dayDiff, addXp, streakNow,
     sentenceItem, fillItem, buildLesson, itemFromRef, refKey, tilesCorrect,
