@@ -1,4 +1,4 @@
-// Uji koreksi grammar pakai Ollama lokal: node eval/run-ollama.js qwen3.5:4b [holdout]
+// Uji koreksi grammar pakai Ollama lokal: node eval/run-ollama.js qwen3.5:4b [holdout] [notes]
 // Prompt dan few-shot diambil dari core.js (sama persis dengan yang dipakai app di browser).
 const C = require('../core.js');
 const SET = require(process.argv[3] === 'holdout' ? './grammar-holdout.js' : './grammar-set.js');
@@ -29,6 +29,7 @@ async function check(say) {
     const res = C.parseGrammar(raw, item.say);
     const v = C.gradeGrammar(item, res);
     if (item.ok) { oks++; if (!v.pass) fp++; } else { errors++; if (res && res.better) caught++; }
+    if (process.argv.includes('notes') && res && res.better) console.log(`  ${item.say}  →  ${res.better}  | ${res.note}`);
     if (v.pass) pass++; else fails.push(`  ✗ ${item.say}  →  ${res ? (res.better || '(dianggap benar)') : 'RUSAK: ' + raw}`);
   }
   console.log(`${model}: ${pass}/${SET.length} lolos | kalimat salah terdeteksi ${caught}/${errors} | kalimat benar dikoreksi (salah-tandai) ${fp}/${oks} | rata-rata ${Math.round(ms / SET.length)} ms`);

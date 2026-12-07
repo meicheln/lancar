@@ -283,11 +283,11 @@ Decide whether it has a real grammar or vocabulary mistake, or contains Indonesi
 Casual English is fine and is NOT a mistake: contractions, slang (lol, gonna, wanna, kinda, tbh, idk), dropped subjects ("gonna watch a movie"), short answers, and missing capital letters or punctuation (the text comes from speech recognition).
 Check especially the mistakes Indonesian speakers often make:
 - tense with time words: yesterday / last ... / ago → past tense; "since" or "for" + time → present perfect (have lived, have been); after did/didn't → base verb
-- he/she/it or a singular noun + present verb needs -s; "am/is/are" + base verb is wrong; "very like" is wrong
+- he/she/it or a singular noun + present verb needs -s; "am/is/are" + base verb is wrong; "very like" is wrong; do/does/did + can/will is wrong (Can you...?)
 - there is + plural; double comparatives (more taller); a/an
 - prepositions: in/on/at with dates and times, listen to, go there (not "go to there"), discuss (no "about")
 - word pairs learners mix up: borrow/lend, say/tell; plural and uncountable nouns (homework, information, news)
-If there is a mistake: ok=false, better = the whole message fixed with the smallest change that keeps the meaning and casual tone, note = one short casual explanation in Indonesian.
+If there is a mistake: ok=false, better = the whole message fixed with the smallest change that keeps the meaning and casual tone, note = one short casual sentence in Indonesian: quote the wrong words first, then the correct rule. Explain only real mistakes, never style changes like contractions.
 If the message contains Indonesian words (a hint line lists them): ok=false, better = how a native speaker would casually say the whole thing in English, note = "Versi Inggrisnya gini."
 If it is fine: ok=true, better="", note="".
 Reply with JSON only.`;
@@ -303,6 +303,8 @@ Reply with JSON only.`;
     ["I'm good in math.", { ok: false, better: "I'm good at math.", note: "Pasangannya 'good at', bukan 'good in'." }],
     ['nanti malam aku mau main game', { ok: false, better: "I'm gonna play games tonight.", note: 'Versi Inggrisnya gini.' }],
     ['He arrived at Monday.', { ok: false, better: 'He arrived on Monday.', note: "Hari pakai 'on': on Monday." }],
+    ['She is work at a bank.', { ok: false, better: 'She works at a bank.', note: "'is work' salah: 'is' nggak dipakai bareng kata kerja biasa, jadi she works (atau she's working)." }],
+    ['Do you can come tomorrow?', { ok: false, better: 'Can you come tomorrow?', note: "'do you can' salah: 'can' udah kata bantu, jadi 'do' dibuang: Can you...?" }],
   ];
   const grammarMessages = (say) => [
     { role: 'system', content: GRAMMAR_SYSTEM },
