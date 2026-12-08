@@ -1615,6 +1615,30 @@
     }
   });
 
+  // Tab yang kebuka berhari-hari tetap jalanin kode lama. Jadi tiap balik ke tab (paling sering 10 menit sekali) file app dicek ke server.
+  const FILES = ['content.js', 'core.js', 'app.js', 'style.css'];
+  const stamp = (cache) => Promise.all(FILES.map((f) => fetch(f, { cache }).then((r) => r.headers.get('etag') || r.headers.get('last-modified') || '')))
+    .then((x) => x.join(), () => null);
+  const loadedStamp = stamp('force-cache'); // salinan di cache = yang kepakai pas halaman dibuka
+  let checkedAt = Date.now();
+  async function checkUpdate() {
+    if (document.hidden || Date.now() - checkedAt < 10 * 60e3 || document.getElementById('update')) return;
+    checkedAt = Date.now();
+    const [was, now] = await Promise.all([loadedStamp, stamp('no-cache')]);
+    if (!was || !now || was === now) return;
+    const bar = document.createElement('div');
+    bar.id = 'update';
+    bar.setAttribute('role', 'status');
+    bar.innerHTML = 'Ada versi baru Lancar. <button class="link">Muat ulang</button>';
+    bar.querySelector('button').onclick = () => {
+      const busy = run || (ui.talk && !ui.talk.ended && ui.talk.msgs.some((m) => m.who === 'me'));
+      if (!busy || confirm('Yang lagi kamu kerjain bakal hilang. Muat ulang sekarang?')) location.reload();
+    };
+    document.body.prepend(bar);
+  }
+  document.addEventListener('visibilitychange', checkUpdate);
+  setInterval(checkUpdate, 10 * 60e3);
+
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; // jalur yang ngatur scroll, bukan browser
   home('learn');
 })();

@@ -359,6 +359,11 @@ textarea:focus { outline: none; border-color: var(--ink); }
 }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .seg { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; }
+#update {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px;
+  padding: 10px 16px; background: var(--ink); color: var(--bg); font-weight: 600; font-size: 15px;
+}
+#update .link { color: inherit; padding: 6px 2px; }
 .toast {
   position: fixed; left: 50%; bottom: 104px; transform: translateX(-50%); z-index: 50;
   max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 12px;
