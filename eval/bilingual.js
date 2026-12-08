@@ -6,6 +6,9 @@ const rounds = +process.argv[3] || 2;
 const LEAN = { type: 'object', properties: { reply: { type: 'string' } }, required: ['reply'] };
 const turns = [
   ['hi, my name is Meichel', 'en'],
+  ['eh bahasa inggrisnya jambu apa?', 'id', ['guava']],
+  ['what is "kangen" in English?', 'en', ['miss']],
+  ['I want to buy durian tapi nggak tau bahasa inggrisnya', 'id', ['durian']],
   ['bahasa inggrisnya capek banget apa ya?', 'id', ['exhausted', 'so tired', 'really tired', 'worn out', 'beat', 'drained']],
   ["oh okay, i'm so exhausted today", 'en'],
   ['apa bedanya make sama do?', 'id'],
@@ -33,6 +36,7 @@ async function ask(msgs) {
   let asked = 0;
   let answered = 0;
   let lectures = 0;
+  let cut = 0;
   for (let k = 0; k < rounds; k++) {
     const hist = [{ role: 'assistant', content: "Heyy! I'm Nara. What's your name?" }];
     for (const [say, want, need] of turns) {
@@ -45,6 +49,8 @@ async function ask(msgs) {
       if (got === want) pass++;
       // Pertanyaan "bahasa inggrisnya ...": jawabannya harus ngasih versi Inggris yang bener.
       if (need) { asked++; if (need.some((n) => r.reply.toLowerCase().replace(/’/g, "'").includes(n))) answered++; else console.log('    !! nggak ngasih versi Inggris yang diminta'); }
+      // Kutip dua yang lupa di-escape bikin JSON nutup duluan: balasan kepotong di tengah.
+      if (!/[.!?…'"”)\p{Extended_Pictographic}]\s*$/u.test(r.reply)) { cut++; console.log('    !! balasan kepotong'); }
       // Jawaban bahasa Inggris nggak boleh ngoreksi (koreksi tampil terpisah).
       if (want === 'en' && /\b(you used|just remember|instead of|should be|correct(ly)?|close!)\b/i.test(r.reply)) { lectures++; console.log('    !! ngoreksi di balasan'); }
       // Jawaban bahasa Indonesia yang ngajarin kata Inggris harus pakai tanda kutip biar suaranya dipisah.
@@ -53,5 +59,5 @@ async function ask(msgs) {
       hist.push({ role: 'assistant', content: r.reply });
     }
   }
-  console.log(`\nBahasa cocok: ${pass}/${total}. Jawaban Indonesia pakai kutip: ${quoted}/${teach}. "Bahasa inggrisnya..." dijawab bener: ${answered}/${asked}. Balasan Inggris yang ngoreksi: ${lectures}.`);
+  console.log(`\nBahasa cocok: ${pass}/${total}. Jawaban Indonesia pakai kutip: ${quoted}/${teach}. "Bahasa inggrisnya..." dijawab bener: ${answered}/${asked}. Balasan Inggris yang ngoreksi: ${lectures}. Kepotong: ${cut}.`);
 })();

@@ -15,7 +15,7 @@
   // ---------- data tersimpan ----------
   const fresh = () => ({
     xp: 0, streak: 0, lastDay: null, daily: {}, done: {}, mistakes: [], goal: 30, ielts: [], key: '', draft: '', wPrompt: null,
-    level: 'intermediate', autoTalk: true, micLang: 'en-US', engine: 'local', localModel: 'Qwen3.5-2B-q4f16_1-MLC', ollamaModel: 'qwen3.5:4b', memory: { name: '', facts: [], weak: [] },
+    level: 'intermediate', autoTalk: true, engine: 'local', localModel: 'Qwen3.5-2B-q4f16_1-MLC', ollamaModel: 'qwen3.5:4b', memory: { name: '', facts: [], weak: [] },
   });
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* private mode: jalan tanpa simpan */ }
@@ -1001,7 +1001,7 @@
   const rerender = () => { if (ui.talk) (ui.talk.mode === 'ai' ? renderVoice : renderTalk)(); };
   const moodText = (t, m) => (t.busy && t.engineErr ? 'Nunggu izin dari Chrome…' : {
     speaking: `${partnerName(t)} lagi ngomong…`,
-    listening: t.mode === 'ai' && st.micLang === 'id-ID' ? 'Giliran kamu, ngomong aja (bahasa Indonesia)…' : 'Giliran kamu, ngomong aja…',
+    listening: t.micId ? 'Tanya aja pakai bahasa Indonesia…' : 'Giliran kamu, ngomong aja…',
     thinking: `${partnerName(t)} lagi mikir…`,
   }[m] || (t.ended ? 'Obrolan selesai.' : t.engineErr ? 'Nara belum bisa jawab, cek pesan di bawah.' : SR ? (st.autoTalk ? 'Siap dengerin kamu.' : 'Ketuk mic buat ngomong.') : 'Ketik balasanmu.'));
   function setMood(m) {
@@ -1051,7 +1051,7 @@
       : `${sugs}${errHtml(t)}${t.typing ? inputHtml(t) : ''}
         <div class="ctrl">
           <div class="ctrl-l"><button class="icon-btn kb ${t.typing ? 'on' : ''}" data-act="talk-type" aria-label="${t.typing ? 'Tutup papan ketik' : 'Ketik'}" aria-pressed="${t.typing}">${I.keyboard}</button>
-            ${SR ? `<button class="chip lang" data-act="talk-lang" aria-label="Bahasa mic: ${st.micLang === 'id-ID' ? 'Indonesia' : 'Inggris'}. Ketuk buat ganti.">${st.micLang === 'id-ID' ? 'ID' : 'EN'}</button>` : ''}</div>
+            ${SR ? `<button class="chip lang ${t.micId ? 'on' : ''}" data-act="talk-lang" aria-pressed="${!!t.micId}" aria-label="${t.micId ? 'Mic dengerin bahasa Indonesia buat sekali ngomong. Ketuk buat batal.' : 'Mic dengerin bahasa Inggris. Ketuk buat nanya pakai bahasa Indonesia.'}">${t.micId ? 'ID' : 'EN'}</button>` : ''}</div>
           ${SR ? `<button class="mic-big ${ui.rec ? 'rec' : ''}" data-act="talk-mic" aria-label="${ui.rec ? 'Stop' : 'Bicara'}" ${t.busy || t.loading ? 'disabled' : ''}>${I.mic}</button>` : '<span></span>'}
           ${SR && HAS_TTS ? `<button class="chip ${st.autoTalk ? 'on' : ''}" data-act="talk-hands" aria-pressed="${st.autoTalk}">${st.autoTalk ? 'Bebas tangan' : 'Tekan bicara'}</button>` : '<span></span>'}
         </div>`;
@@ -1101,7 +1101,7 @@
     const turn = { start: Date.now(), first: 0, last: 0 };
     const h = recognize({
       interim: true,
-      lang: t.mode === 'ai' ? st.micLang : 'en-US',
+      lang: t.micId ? 'id-ID' : 'en-US',
       onText: (final, interim) => {
         if (ui.rec !== h) return;
         const now = Date.now();
@@ -1122,6 +1122,7 @@
         ui.rec = null;
         if (final) {
           t.silent = 0;
+          t.micId = false; // ID cuma buat sekali nanya, habis itu mic balik dengerin bahasa Inggris
           t.turns.push({ text: final, ms: turn.first ? Math.max(800, turn.last - turn.first + 600) : 0, wait: turn.first ? turn.first - turn.start : 0 });
           talkAnswer(final, true);
           return;
@@ -1510,9 +1511,9 @@
       say(s, talkRate()); // dengar dulu cara ngomongnya, terus tiru pakai mic atau langsung kirim
     },
     'talk-lang': () => {
-      st.micLang = st.micLang === 'id-ID' ? 'en-US' : 'id-ID';
-      save();
-      toast(st.micLang === 'id-ID' ? 'Mic dengerin bahasa Indonesia. Nara jawab pakai bahasa Indonesia.' : 'Mic dengerin bahasa Inggris lagi.');
+      const t = ui.talk;
+      t.micId = !t.micId;
+      toast(t.micId ? 'Tanya pakai bahasa Indonesia. Habis Nara jawab, mic balik ke bahasa Inggris.' : 'Mic dengerin bahasa Inggris lagi.');
       // Mic yang lagi nyala diulang pakai bahasa baru (Chrome cuma bisa satu bahasa per sesi dengar).
       if (ui.rec) { const r = ui.rec; ui.rec = null; r.stop(); setMood('idle'); rerender(); setTimeout(() => { if (!ui.rec) talkMic(); }, 300); } else rerender();
     },

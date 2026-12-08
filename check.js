@@ -108,6 +108,8 @@ ok(C.parseChat('{"reply":"Hi","translation":"Hai","suggestions":["\\"It was a sa
 ok(C.isIndo('apa bedanya make sama do') && C.isIndo('bahasa inggrisnya "tired" itu apa') && !C.isIndo("I'm so capek today") && !C.isIndo('Dan is my friend') && !C.isIndo('I went to pantai with temen temen yesterday'), 'deteksi pesan bahasa Indonesia');
 { const v = C.voiceParts(`Bahasa Inggrisnya "I'm tired". Kalau capek banget, bilang "I'm exhausted" atau "capek" aja.`);
   ok(v.map((x) => x.lang).join() === 'id,en,id,en,id' && v[1].text === "I'm tired" && v[4].text.includes('"capek"') && C.voiceParts('Haha, cool! What did you eat?').length === 1, 'suara dipecah per bahasa'); }
+{ const v = C.voiceParts("Jambu itu 'guava' lho! Misalnya 'I'm eating a guava.' Kamu suka?", 'id');
+  ok(v.map((x) => x.lang).join() === 'id,en,id,en,id' && v[3].text === "I'm eating a guava.", 'kutip satu juga dipecah'); }
 ok(C.indoWords('aku lagi laper banget').length === 4 && C.indoWords('I usually go to bed around midnight.').length === 0 && C.indoWords("I'm so capek today").includes('capek'), 'deteksi kata Indonesia');
 const gm = C.grammarMessages('besok aku mau ke pantai');
 ok(gm[0].role === 'system' && gm[gm.length - 1].content.includes('[Indonesian words:') && gm.length % 2 === 0, 'pesan koreksi grammar');

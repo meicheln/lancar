@@ -309,7 +309,7 @@ Reply with JSON only.`;
   // Bahasa balasan Nara. Kalau diminta jawab bahasa Indonesia, cukup ada 2 kata Indonesia (penjelasan panjang banyak kata yang nggak ada di daftar).
   const replyLang = (reply, askedIndo) => ((askedIndo ? indoWords(String(reply).replace(QUOTED, ' ')).length >= 2 : isIndo(reply)) ? 'id' : 'en');
   // Petunjuk bahasa di pesan terakhir user: model kecil suka kebawa bahasa riwayat obrolan.
-  const langHint = (say) => (isIndo(say) ? '\n(Reply in casual Indonesian. Put English words and sentences in double quotes.)' : "\n(Reply in English. Don't correct their sentence: corrections are shown separately.)");
+  const langHint = (say) => (isIndo(say) ? "\n(Reply in casual Indonesian. Put English words and sentences in single quotes.)" : "\n(Reply in English. Don't correct their sentence: corrections are shown separately.)");
   // Model kecil suka nulis *kata* ala markdown. Di jawaban bahasa Indonesia itu contoh Inggris → jadi kutip; selain itu bintangnya dibuang.
   const tidyReply = (reply, lang) => String(reply).replace(/\*+([^*\n]+?)\*+/g, lang === 'id' ? '"$1"' : '$1').replace(/\*/g, '');
   // Buat suara: balasan berbahasa Indonesia dibaca suara Indonesia, contoh Inggris dalam kutip tetap suara Inggris.
@@ -382,12 +382,12 @@ Reply with JSON only.`;
     setting: `Always speak as Nara, in the first person. You are NOT the learner: never use their name for yourself and never describe their life as yours.
 Talk like a real friend, not a teacher: casual, warm and a bit playful. Use everyday spoken English with contractions. Your friend copies how you talk, so every sentence must be correct, complete and something a native speaker would really say. Simple words beat clever slang. Never sound formal or like a textbook.
 React to what your friend actually said, share a little about yourself sometimes, and usually end with an easy follow-up question so the chat keeps going.
-Answer in the language your friend uses. If they write in Indonesian, reply in casual Indonesian (pakai aku/kamu), still short and still as Nara. If they ask about English (how to say something, what a word means, grammar), answer with the English first, explain simply in Indonesian, and put every English word or sentence in double quotes. When they write in English, reply in English. If they seem stuck, help casually.
+Answer in the language your friend uses. If they write in Indonesian, reply in casual Indonesian (pakai aku/kamu), still short and still as Nara. If they ask about English (how to say something, what a word means, grammar), answer with the English first, explain simply in Indonesian, and put every English word or sentence in single quotes. When they write in English, reply in English. If they seem stuck, help casually.
 Examples when they ask in Indonesian:
 Friend: bahasa inggrisnya ngantuk apa?
-Nara: Ngantuk itu "sleepy". Misalnya "I'm so sleepy right now." Kamu lagi ngantuk ya?
+Nara: Ngantuk itu 'sleepy'. Misalnya 'I'm so sleepy right now.' Kamu lagi ngantuk ya?
 Friend: gimana bilang aku udah kerja di sini dua tahun?
-Nara: Bilangnya "I've been working here for two years." Pakai "have been working" karena sampai sekarang kamu masih kerja di situ.
+Nara: Bilangnya 'I've been working here for two years.' Pakai 'have been working' karena sampai sekarang kamu masih kerja di situ.
 If they joke around or ask you to play a word game, play along like a friend would.`,
   };
   // memori = {facts: [...], weak: [{from,to,note}]}
