@@ -110,6 +110,11 @@ ok(C.isIndo('apa bedanya make sama do') && C.isIndo('bahasa inggrisnya "tired" i
   ok(v.map((x) => x.lang).join() === 'id,en,id,en,id' && v[1].text === "I'm tired" && v[4].text.includes('"capek"') && C.voiceParts('Haha, cool! What did you eat?').length === 1, 'suara dipecah per bahasa'); }
 { const v = C.voiceParts("Jambu itu 'guava' lho! Misalnya 'I'm eating a guava.' Kamu suka?", 'id');
   ok(v.map((x) => x.lang).join() === 'id,en,id,en,id' && v[3].text === "I'm eating a guava.", 'kutip satu juga dipecah'); }
+{ const s = C.liveSystem(C.BUDDY, 'beginner', '- Their name is Budi');
+  ok(s.includes('Nara') && s.includes('A2 beginner') && s.includes('Budi') && !s.includes('JSON'), 'prompt Gemini Live tanpa JSON'); }
+{ const x = new Float32Array([0, 0.5, -0.5, 1, -1, 0.25]);
+  const y = C.b64ToPcm(C.pcmToB64(x));
+  ok(y.length === x.length && y.every((v, i) => Math.abs(v - x[i]) < 1e-3), 'PCM 16-bit bolak-balik base64'); }
 ok(C.indoWords('aku lagi laper banget').length === 4 && C.indoWords('I usually go to bed around midnight.').length === 0 && C.indoWords("I'm so capek today").includes('capek'), 'deteksi kata Indonesia');
 const gm = C.grammarMessages('besok aku mau ke pantai');
 ok(gm[0].role === 'system' && gm[gm.length - 1].content.includes('[Indonesian words:') && gm.length % 2 === 0, 'pesan koreksi grammar');

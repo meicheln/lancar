@@ -240,6 +240,31 @@ ${memory ? `What you remember about them from earlier chats:\n${memory}\n` : ''}
 - Keep every reply short (1–3 sentences, under 40 words), because it will be read aloud.
 ${correction}${extras}`;
   }
+  // Gemini Live: Nara dengerin dan ngomong langsung, jadi aturan JSON diganti aturan ngobrol lewat suara.
+  function liveSystem(sc, level, memory = '') {
+    return `You are ${sc.role}. ${sc.setting}
+You are on a voice call with an Indonesian learner of English. Learner level: ${LEVELS[level] || LEVELS.intermediate}.
+${memory ? `What you remember about them from earlier chats:\n${memory}\n` : ''}Rules:
+- This is a live voice call: talk like a real person on the phone. Keep each turn short (1–3 sentences) and ask only one question at a time.
+- Use the language your friend just used. If they speak Indonesian, or mix Indonesian and English, answer in casual Indonesian (pakai aku/kamu) and say the English words and example sentences in clear, natural English. If they speak English, answer in English.
+- Don't correct their grammar out loud: corrections appear on their screen separately. Just keep chatting and use the correct form naturally in your reply.
+- If you couldn't understand what they said, ask them to say it again.
+- A message in parentheses is a note from the app, not something your friend said. Follow it.`;
+  }
+  // Audio Gemini Live: PCM 16-bit little-endian dalam base64.
+  function pcmToB64(f32) {
+    const i16 = Int16Array.from(f32, (x) => Math.round(Math.max(-1, Math.min(1, x)) * 0x7fff));
+    const b = new Uint8Array(i16.buffer);
+    let s = '';
+    for (let k = 0; k < b.length; k += 0x8000) s += String.fromCharCode(...b.subarray(k, k + 0x8000));
+    return btoa(s);
+  }
+  function b64ToPcm(b64) {
+    const s = atob(b64);
+    const b = new Uint8Array(s.length);
+    for (let k = 0; k < s.length; k++) b[k] = s.charCodeAt(k);
+    return Float32Array.from(new Int16Array(b.buffer, 0, b.length >> 1), (x) => x / 0x8000);
+  }
   // Dibuat terpisah (saat diminta) untuk AI lokal: terjemahan balasan dan contoh jawaban.
   const translateMessages = (text) => [
     { role: 'system', content: 'Translate the English message into natural, casual Indonesian (like chatting with a friend, pakai aku/kamu). Reply with JSON only: {"id": "..."}' },
@@ -453,7 +478,7 @@ Reply with JSON only: {"name":"","facts":[""]}`;
 
   return {
     BUDDY, memoryText, buddyOpener, MEMORY_SYSTEM, parseMemory, mergeMemory, speechStats, speechTips,
-    GRAMMAR_SYSTEM, grammarMessages, parseGrammar, gradeGrammar, indoWords, isIndo, replyLang, langHint, tidyReply, voiceParts,
+    liveSystem, pcmToB64, b64ToPcm, GRAMMAR_SYSTEM, grammarMessages, parseGrammar, gradeGrammar, indoWords, isIndo, replyLang, langHint, tidyReply, voiceParts,
     LEVELS, chatSystem, translateMessages, suggestMessages, parseField, parseChat, GUIDED_PASS, bestMatch,
     shuffle, pick, esc, norm, words, speechMatch, dayStr, dayDiff, addXp, streakNow,
     sentenceItem, fillItem, buildLesson, itemFromRef, refKey, tilesCorrect,

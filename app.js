@@ -232,6 +232,7 @@
     if (r) r.stop();
     ui.recording = false;
     ui.listening = false;
+    closeLive(ui.talk);
   }
   function toast(msg) {
     const t = document.createElement('div');
@@ -743,7 +744,13 @@
   // Chrome juga ngeblok sendiri kalau pop-up-nya beberapa kali ditutup tanpa dijawab.
   const BLOCKED_HINT = 'Chrome lagi ngeblok situs ini buat akses Ollama di laptop. Klik ikon di kiri alamat situs, nyalakan izin akses aplikasi/jaringan lokal di perangkat ini, lalu muat ulang halaman.';
   const ollamaError = async () => ((await loopbackState()) === 'denied' ? BLOCKED_HINT : friendlyAiError(new Error('NO_OLLAMA')));
-  const aiComplete = (messages, opts) => (st.engine === 'ollama' ? ollamaComplete(messages, opts) : localComplete(messages, opts));
+  // Gemini dipakai buat tugas teks yang sama kayak AI lokal (koreksi, terjemahan, contoh jawaban) waktu ngobrol lewat Gemini Live.
+  const geminiComplete = (messages, { temperature = 0.7, max = 300 } = {}) => callGemini({
+    ...(messages[0].role === 'system' && { systemInstruction: { parts: [{ text: messages[0].content }] } }),
+    contents: messages.filter((m) => m.role !== 'system').map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+    generationConfig: { responseMimeType: 'application/json', temperature, maxOutputTokens: max + 200, thinkingConfig: { thinkingBudget: 0 } },
+  });
+  const aiComplete = (messages, opts) => (st.engine === 'gemini' ? geminiComplete(messages, opts) : st.engine === 'ollama' ? ollamaComplete(messages, opts) : localComplete(messages, opts));
   const local = { engine: null, id: null, loading: null, progress: null, queue: Promise.resolve() };
   let webllmMod = null;
   const webllm = async () => (webllmMod = webllmMod || await import(WEBLLM_URL));
@@ -983,7 +990,7 @@
     return `<section class="card buddy-card">
         <div class="buddy-head">${avatarHtml('idle', 'small')}<div><h2>Nara</h2><p>Teman ngobrol bahasa Inggris. Santai, ngomong apa aja, dikoreksi pelan-pelan.${mem.name ? ` Nara ingat kamu, ${esc(mem.name)}.` : ''}</p></div></div>
         <button class="btn primary wide" data-act="talk" data-id="buddy" data-mode="ai">Mulai ngobrol</button>
-        <p class="fine">Pakai ${esc(engineName())}.${firstLoad} <button class="link" data-act="settings">Ganti</button></p>
+        <p class="fine">Pakai ${esc(liveOn() ? 'Gemini Live' : engineName())}.${firstLoad} <button class="link" data-act="settings">Ganti</button></p>
       </section>
       <section class="card">
         <h2>Roleplay</h2>
@@ -1008,6 +1015,7 @@
       suggestions: [], corrections: [], err: '', retry: false, loading: null, started: Date.now(), turns: [], silent: 0, silences: 0, typing: !SR,
     };
     ui.mood = 'idle';
+    if (mode === 'ai' && liveOn()) { t.msgs = []; rerender(); startLive(t); return; } // Nara nyapa sendiri lewat suara
     if (mode === 'ai') sttWarm();
     if (mode === 'ai' && st.engine === 'local' && !(local.engine && local.id === localModel().id)) {
       t.loading = local.progress || { progress: 0 };
@@ -1037,7 +1045,9 @@
     speakThenListen(t.sc.opener);
   }
   const rerender = () => { if (ui.talk) (ui.talk.mode === 'ai' ? renderVoice : renderTalk)(); };
-  const moodText = (t, m) => (t.busy && t.engineErr ? 'Nunggu izin dari Chrome…' : {
+  // Boleh gambar ulang? Pas mic Chrome lagi dengerin jangan (teks berjalannya kehapus). Mic Gemini Live aman: teksnya digambar lagi.
+  const calm = () => !ui.rec || !!ui.rec.live;
+  const moodText = (t, m) => (t.busy && t.engineErr ? 'Nunggu izin dari Chrome…' : t.live && !t.live.started && !t.err ? 'Nyambung ke Gemini Live…' : {
     speaking: `${partnerName(t)} lagi ngomong…`,
     listening: t.micId ? 'Tanya aja pakai bahasa Indonesia…' : 'Giliran kamu, ngomong aja…',
     thinking: `${partnerName(t)} lagi mikir…`,
@@ -1076,32 +1086,34 @@
     const mood = t.loading ? 'thinking' : ui.rec ? 'listening' : t.busy ? 'thinking' : ui.mood || 'idle';
     const recent = t.msgs.map((m, i) => ({ m, i })).slice(-2);
     const caps = recent.map(({ m, i }) => (m.who === 'ai'
-      ? `<div class="cap them"><b>${esc(partnerName(t) === 'Dia' ? t.sc.title : 'Nara')}</b><p lang="${langOf(m)}">${esc(m.text)}</p>
-          <div class="bub-tools">${HAS_TTS ? `<button data-act="talk-say" data-i="${i}" aria-label="Putar lagi">${I.speaker}</button>` : ''}${(m.tr || st.engine !== 'gemini') && langOf(m) === 'en' ? `<button class="link" data-act="talk-tr" data-i="${i}" ${m.trLoading ? 'disabled' : ''}>${m.trLoading ? 'Nerjemahin…' : m.showTr ? 'Tutup terjemahan' : 'Terjemahan'}</button>` : ''}</div>
+      ? `<div class="cap them"><b>${esc(partnerName(t) === 'Dia' ? t.sc.title : 'Nara')}</b><p lang="${langOf(m)}"${m.live ? ' id="live-ai"' : ''}>${esc(m.text)}</p>
+          <div class="bub-tools">${HAS_TTS ? `<button data-act="talk-say" data-i="${i}" aria-label="Putar lagi">${I.speaker}</button>` : ''}${!m.live && langOf(m) === 'en' ? `<button class="link" data-act="talk-tr" data-i="${i}" ${m.trLoading ? 'disabled' : ''}>${m.trLoading ? 'Nerjemahin…' : m.showTr ? 'Tutup terjemahan' : 'Terjemahan'}</button>` : ''}</div>
           ${m.showTr && m.tr ? `<p class="tr">${esc(m.tr)}</p>` : ''}</div>`
       : `<div class="cap me"><b>Kamu</b><p lang="${langOf(m)}">${esc(m.text)}</p></div>${corrHtml(m)}`)).join('');
     const sugs = t.suggestions.length && !t.ended && !t.busy
       ? `<div class="sugs" aria-label="Contoh jawaban">${t.suggestions.map((s, i) => `<button class="chip" lang="en" data-act="talk-sug" data-i="${i}">${esc(s)}</button>`).join('')}</div>`
-      : !t.ended && !t.busy && !t.loading && st.engine !== 'gemini' && t.msgs.length
+      : !t.ended && !t.busy && !t.loading && (st.engine !== 'gemini' || t.live) && t.msgs.length
         ? `<div class="sugs"><button class="chip" data-act="talk-suggest" ${t.sugLoading ? 'disabled' : ''}>${t.sugLoading ? 'Nyari contoh jawaban…' : 'Bingung jawab apa? Kasih contoh'}</button></div>` : '';
     const bar = t.ended
       ? '<button class="btn primary wide" data-act="talk-end">Lihat hasil</button>'
       : `${sugs}${errHtml(t)}${t.typing ? inputHtml(t) : ''}
         <div class="ctrl">
           <div class="ctrl-l"><button class="icon-btn kb ${t.typing ? 'on' : ''}" data-act="talk-type" aria-label="${t.typing ? 'Tutup papan ketik' : 'Ketik'}" aria-pressed="${t.typing}">${I.keyboard}</button>
-            ${SR ? `<button class="chip lang ${t.micId ? 'on' : ''}" data-act="talk-lang" aria-pressed="${!!t.micId}" aria-label="${t.micId ? 'Mic dengerin bahasa Indonesia buat sekali ngomong. Ketuk buat batal.' : 'Mic dengerin bahasa Inggris. Ketuk buat nanya pakai bahasa Indonesia.'}">${t.micId ? 'ID' : 'EN'}</button>` : ''}</div>
-          ${SR ? `<button class="mic-big ${ui.rec ? 'rec' : ''}" data-act="talk-mic" aria-label="${ui.rec ? 'Stop' : 'Bicara'}" ${t.busy || t.loading ? 'disabled' : ''}>${I.mic}</button>` : '<span></span>'}
-          ${SR && HAS_TTS ? `<button class="chip ${st.autoTalk ? 'on' : ''}" data-act="talk-hands" aria-pressed="${st.autoTalk}">${st.autoTalk ? 'Bebas tangan' : 'Tekan bicara'}</button>` : '<span></span>'}
+            ${SR && !t.live ? `<button class="chip lang ${t.micId ? 'on' : ''}" data-act="talk-lang" aria-pressed="${!!t.micId}" aria-label="${t.micId ? 'Mic dengerin bahasa Indonesia buat sekali ngomong. Ketuk buat batal.' : 'Mic dengerin bahasa Inggris. Ketuk buat nanya pakai bahasa Indonesia.'}">${t.micId ? 'ID' : 'EN'}</button>` : ''}</div>
+          ${SR || t.live ? `<button class="mic-big ${ui.rec ? 'rec' : ''}" data-act="talk-mic" aria-label="${ui.rec ? 'Stop' : 'Bicara'}" ${t.busy || t.loading || (t.live && !t.live.ready) ? 'disabled' : ''}>${I.mic}</button>` : '<span></span>'}
+          ${t.live || (SR && HAS_TTS) ? `<button class="chip ${st.autoTalk ? 'on' : ''}" data-act="talk-hands" aria-pressed="${st.autoTalk}">${st.autoTalk ? 'Bebas tangan' : 'Tekan bicara'}</button>` : '<span></span>'}
         </div>`;
+    const heard = t.live && !t.live.me ? t.live.inText.trim() : ''; // ucapanmu yang lagi ditranskrip Gemini
+    const logOpen = !!$app.querySelector('.voice details.log[open]'); // gambar ulang jangan nutup "Semua obrolan"
     $app.innerHTML = `<div class="screen voice">
       <header class="lbar"><button class="icon-btn" data-act="talk-quit" aria-label="Keluar">${I.x}</button>
-        <div class="gtitle">${esc(t.sc.title)}<small>${esc(engineName())} · ${LEVEL_LABEL[st.level]}</small></div>
+        <div class="gtitle">${esc(t.sc.title)}<small>${esc(t.live ? 'Gemini Live' : engineName())} · ${LEVEL_LABEL[st.level]}</small></div>
         ${t.ended || t.loading ? '<span></span>' : '<button class="chip" data-act="talk-end">Selesai</button>'}</header>
       <section class="stage">
         ${avatarHtml(mood)}
         <p class="mood" id="mood-text" role="status">${t.loading ? 'Nyiapin AI lokal…' : moodText(t, mood)}</p>
-        ${t.loading ? `<div class="loadbox" id="loadbox">${loadHtml(t.loading)}</div>` : `<div class="caps">${caps}<div class="cap me live" hidden><b>Kamu</b><p lang="en" id="live"></p></div></div>`}
-        ${t.msgs.length > 2 ? `<details class="script log"><summary>Semua obrolan (${t.msgs.length})</summary><div class="msgs">${t.msgs.map(bubbleHtml).join('')}</div></details>` : ''}
+        ${t.loading ? `<div class="loadbox" id="loadbox">${loadHtml(t.loading)}</div>` : `<div class="caps">${caps}<div class="cap me live" ${heard ? '' : 'hidden'}><b>Kamu</b><p lang="en" id="live">${esc(heard)}</p></div></div>`}
+        ${t.msgs.length > 2 ? `<details class="script log" ${logOpen ? 'open' : ''}><summary>Semua obrolan (${t.msgs.length})</summary><div class="msgs">${t.msgs.map(bubbleHtml).join('')}</div></details>` : ''}
       </section>
       <footer class="voicebar">${bar}</footer></div>`;
     if (t.typing && !ui.rec) { const el = $app.querySelector('#talk-in'); if (el && !SR) el.focus(); }
@@ -1129,8 +1141,267 @@
       <footer class="talkbar">${bar}</footer></div>`;
     window.scrollTo(0, document.body.scrollHeight);
   }
+  // ---------- Gemini Live: Nara dengerin, mikir, dan ngomong langsung (dua bahasa, satu suara, kayak telepon) ----------
+  const LIVE_MODEL = 'gemini-4-live';
+  const LIVE_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+  const HAS_LIVE = !!(window.WebSocket && window.AudioWorkletNode && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  let liveBroken = false; // Live belum pernah bisa nyambung sejak halaman dibuka → pakai Gemini biasa
+  const liveOn = () => st.engine === 'gemini' && !!st.key && HAS_LIVE && !liveBroken;
+  // inputs[0] = saluran-saluran mic; yang dikirim saluran pertama (mono).
+  const MIC_WORKLET = "registerProcessor('mic', class extends AudioWorkletProcessor { process([chans]) { if (chans && chans[0]) this.port.postMessage(chans[0].slice(0)); return true; } });";
+  const LIVE_NUDGE = '(Your friend has been quiet for a while. Encourage them gently in one short sentence.)';
+  const liveSend = (L, msg) => { if (L.ready && L.ws.readyState === 1) L.ws.send(JSON.stringify(msg)); };
+  const liveText = (L, text) => liveSend(L, { clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true } });
+  const liveError = (e) => {
+    const r = (e && e.reason) || '';
+    return /api.?key|permission/i.test(r) ? 'API key Gemini ditolak. Cek lagi di Pengaturan.'
+      : /quota|exhaust/i.test(r) ? 'Jatah gratis Gemini lagi habis. Coba lagi nanti, atau ganti ke Ollama.'
+        : `Gemini Live nggak nyambung${r ? ` (${r})` : e && e.code ? ` (kode ${e.code})` : ''}.`;
+  };
+  async function startLive(t) {
+    const L = t.live = { ready: false, open: false, skip: false, srcs: [], until: 0, inText: '', inLang: '', me: null, ai: null, fails: 0, handle: '' };
+    t.liveLost = false;
+    try {
+      L.ctx = new AudioContext({ sampleRate: 24000 }); // suara Gemini 24 kHz; mic dikirim di rate yang sama, server yang nyesuain
+      L.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (L.closed) return closeLive(t);
+      await L.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([MIC_WORKLET], { type: 'text/javascript' })));
+      if (L.closed) return closeLive(t);
+      const node = new AudioWorkletNode(L.ctx, 'mic');
+      L.ctx.createMediaStreamSource(L.stream).connect(node);
+      node.connect(L.ctx.destination); // keluarannya hening; disambung biar Chrome tetap ngejalanin node-nya
+      let parts = [];
+      let n = 0;
+      node.port.onmessage = ({ data }) => {
+        if (!L.open) { parts = []; n = 0; return; }
+        if (data.reduce((a, x) => a + x * x, 0) / data.length > 1e-4) { L.heardAt = Date.now(); L.talkFrom = L.talkFrom || L.heardAt; } // ada suara: buat tempo & nentuin kamu diam
+        parts.push(data);
+        n += data.length;
+        if (n < 2400) return; // dikirim tiap ±100 ms
+        const all = new Float32Array(n);
+        let o = 0;
+        for (const p of parts) { all.set(p, o); o += p.length; }
+        parts = [];
+        n = 0;
+        liveSend(L, { realtimeInput: { audio: { data: C.pcmToB64(all), mimeType: `audio/pcm;rate=${L.ctx.sampleRate}` } } });
+      };
+    } catch (e) {
+      closeLive(t);
+      if (t !== ui.talk) return;
+      t.live = null;
+      t.err = e && e.name === 'NotAllowedError' ? MIC_ERR['not-allowed'] : MIC_ERR['audio-capture'];
+      return rerender();
+    }
+    L.tick = setInterval(() => liveTick(t), 1000);
+    liveConnect(t);
+  }
+  function closeLive(t) {
+    const L = t && t.live;
+    if (!L) return;
+    L.closed = true;
+    clearInterval(L.tick);
+    liveStopAudio(L);
+    if (L.ws) { L.ws.onclose = null; try { L.ws.close(); } catch { /* udah ketutup */ } }
+    if (L.stream) L.stream.getTracks().forEach((x) => x.stop());
+    if (L.ctx && L.ctx.state !== 'closed') L.ctx.close();
+  }
+  const liveSetup = (t) => {
+    const L = t.live;
+    return {
+      model: `models/${LIVE_MODEL}`,
+      generationConfig: { responseModalities: ['AUDIO'], ...(!L.lite && t.sc.id === 'buddy' && { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Leda' } } } }) },
+      systemInstruction: { parts: [{ text: C.liveSystem(t.sc, st.level, memoryOf(t.sc)) }] },
+      // VERBATIM: ucapanmu ditulis apa adanya (grammar yang salah nggak dirapiin), biar bisa dikoreksi.
+      inputAudioTranscription: L.lite ? {} : { mode: 'VERBATIM' },
+      outputAudioTranscription: {},
+      ...(!L.lite && {
+        // Pelajar sering jeda mikir di tengah kalimat, jadi jangan buru-buru dianggap selesai ngomong.
+        realtimeInputConfig: { automaticActivityDetection: { endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 1200 } },
+        contextWindowCompression: { slidingWindow: {} }, // tanpa ini sesi suara mentok 15 menit
+      }),
+      sessionResumption: L.handle ? { handle: L.handle } : {},
+    };
+  };
+  function liveConnect(t) {
+    const L = t.live;
+    const ws = L.ws = new WebSocket(`${LIVE_URL}?key=${encodeURIComponent(st.key)}`);
+    ws.binaryType = 'arraybuffer'; // diurai sinkron biar potongan suara nggak ketuker urutannya
+    L.ready = false;
+    ws.onopen = () => ws.send(JSON.stringify({ setup: liveSetup(t) }));
+    ws.onmessage = (e) => { if (L.ws === ws && !L.closed) liveMsg(t, JSON.parse(typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data))); };
+    ws.onclose = (e) => { if (L.ws === ws && !L.closed) liveLost(t, e); };
+  }
+  // Server nutup koneksi tiap ±10 menit. Kalau udah pernah nyambung, sambung lagi pakai handle biar obrolannya lanjut.
+  function liveLost(t, e) {
+    const L = t.live;
+    L.ready = false;
+    if (L.started && L.handle && L.fails < 3) { L.fails++; setTimeout(() => L.closed || liveConnect(t), 500 * L.fails); return; }
+    if (!L.started && !L.lite && !/api.?key|quota/i.test(e.reason || '')) { L.lite = true; liveConnect(t); return; } // setelan lengkap ditolak: coba setelan dasar
+    const why = liveError(e);
+    closeLive(t);
+    if (ui.rec && ui.rec.live) ui.rec = null;
+    if (L.started || /key|Jatah/.test(why)) {
+      Object.assign(t, { err: why, retry: L.started, liveLost: L.started, engineErr: !L.started });
+      setMood('idle');
+      return rerender();
+    }
+    // Belum pernah nyambung (misalnya model Live belum ada di akun ini): lanjut pakai Gemini biasa.
+    liveBroken = true;
+    t.live = null;
+    t.err = `${why} Sementara pakai Gemini biasa.`;
+    t.msgs = [{ who: 'ai', text: t.sc.opener }];
+    rerender();
+    speakThenListen(t.sc.opener);
+  }
+  function liveMsg(t, m) {
+    const L = t.live;
+    if (m.setupComplete) {
+      L.ready = true;
+      L.fails = 0;
+      if (!L.started) {
+        L.started = true;
+        const said = t.msgs.map((x) => `${x.who === 'ai' ? 'You' : 'Friend'}: ${x.text}`).join('\n');
+        liveText(L, said ? `(The call dropped and you're back. Continue naturally. The chat so far:\n${said})` : `(The voice call starts. Greet your friend first, for example: "${t.sc.opener}")`);
+        ui.mood = 'thinking';
+      }
+      return rerender();
+    }
+    const u = m.sessionResumptionUpdate;
+    if (u && u.resumable && u.newHandle) L.handle = u.newHandle;
+    const c = m.serverContent;
+    if (!c) return;
+    if (c.inputTranscription && c.inputTranscription.text) liveHeard(t, c.inputTranscription);
+    if (c.outputTranscription && c.outputTranscription.text && !L.skip) {
+      liveTurn(t);
+      L.ai.text += c.outputTranscription.text;
+      const el = $app.querySelector('#live-ai');
+      if (el) el.textContent = L.ai.text.trim();
+    }
+    for (const p of (c.modelTurn && c.modelTurn.parts) || []) {
+      if (!p.inlineData || !p.inlineData.data || L.skip) continue;
+      liveTurn(t);
+      const pcm = C.b64ToPcm(p.inlineData.data);
+      L.ai.audio.push(pcm);
+      liveQueue(t, pcm);
+    }
+    if (c.interrupted) liveStopAudio(L);
+    if (c.turnComplete || c.interrupted) { L.skip = false; liveDone(t); }
+  }
+  // Transkrip ucapanmu datang sepotong-sepotong, kadang baru nyampe setelah Nara mulai jawab.
+  function liveHeard(t, tr) {
+    const L = t.live;
+    L.inText += tr.text;
+    if (tr.languageCode) L.inLang = tr.languageCode;
+    if (L.me) { L.me.text = L.inText.trim(); return; }
+    const el = $app.querySelector('#live');
+    if (el) { el.textContent = L.inText.trim(); el.closest('.cap').hidden = false; }
+  }
+  // Nara mulai jawab: ucapanmu jadi gelembung sendiri, dan mic berhenti dikirim selagi Nara ngomong
+  // (biar suaranya nggak kedengeran balik ke mic). Ketuk mic buat motong.
+  function liveTurn(t) {
+    const L = t.live;
+    if (L.ai) return;
+    liveListen(t, false);
+    const heard = L.inText.trim();
+    if (heard) {
+      L.me = { who: 'me', text: heard };
+      t.msgs.push(L.me);
+      // Lama ngomong diukur dari suara di mic, bukan dari transkrip (transkrip sering datang sekaligus belakangan).
+      const from = L.talkFrom || L.heardAt || Date.now();
+      t.turns.push(L.turn = { text: heard, ms: Math.max(800, (L.heardAt || from) - from + 300), wait: L.openAt ? Math.max(0, from - L.openAt) : 0 });
+      t.silent = 0;
+    }
+    L.ai = { who: 'ai', text: '', live: true, audio: [] };
+    t.msgs.push(L.ai);
+    Object.assign(t, { suggestions: [], err: '' });
+    rerender();
+  }
+  // Giliran Nara selesai (atau dipotong). Aman dipanggil dua kali.
+  function liveDone(t) {
+    const L = t.live;
+    const { me, ai } = L;
+    if (!me && !ai) return;
+    if (me) {
+      me.lang = /^id/i.test(L.inLang) ? 'id' : lng(me.text);
+      me.checked = me.lang === 'id'; // nanya pakai bahasa Indonesia bukan kesalahan grammar
+      Object.assign(L.turn, { text: me.text, lang: me.lang });
+    }
+    if (ai) {
+      const asked = [...t.msgs].reverse().find((x) => x.who === 'me');
+      Object.assign(ai, { live: false, text: ai.text.trim(), lang: C.replyLang(ai.text, !!asked && langOf(asked) === 'id') });
+      if (!ai.text) t.msgs.splice(t.msgs.indexOf(ai), 1);
+    }
+    Object.assign(L, { me: null, ai: null, turn: null });
+    if (me) Object.assign(L, { inText: '', inLang: '' }); // ucapan yang belum jadi gelembung jangan dibuang
+    rerender();
+    checkPending(t); // koreksi grammar kalimat Inggrismu lewat Gemini teks, sambil Nara ngomong
+    liveQuiet(t);
+  }
+  function liveQueue(t, pcm) {
+    const L = t.live;
+    const buf = L.ctx.createBuffer(1, pcm.length, 24000);
+    buf.copyToChannel(pcm, 0);
+    const src = L.ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(L.ctx.destination);
+    L.until = Math.max(L.until, L.ctx.currentTime + 0.05);
+    src.start(L.until);
+    L.until += buf.duration;
+    L.srcs.push(src);
+    src.onended = () => { L.srcs = L.srcs.filter((s) => s !== src); liveQuiet(t); };
+    if (ui.mood !== 'speaking') setMood('speaking');
+  }
+  function liveStopAudio(L) {
+    for (const s of L.srcs) { s.onended = null; try { s.stop(); } catch { /* belum mulai */ } }
+    L.srcs = [];
+    L.until = 0;
+  }
+  // Nara selesai ngomong → bebas tangan: mic langsung dengerin lagi.
+  function liveQuiet(t) {
+    const L = t.live;
+    if (!L || L.closed || L.ai || L.srcs.length || t !== ui.talk) return;
+    setMood('idle');
+    if (st.autoTalk && !t.ended) { liveListen(t, true); rerender(); }
+  }
+  function liveListen(t, on) {
+    const L = t.live;
+    if (!L || L.open === on) return;
+    L.open = on;
+    if (on) {
+      Object.assign(L, { openAt: Date.now(), talkFrom: 0 });
+      ui.rec = { live: true, stop: () => liveListen(t, false) };
+      setMood('listening');
+    } else {
+      if (ui.rec && ui.rec.live) ui.rec = null;
+      liveSend(L, { realtimeInput: { audioStreamEnd: true } });
+    }
+  }
+  // Diam kelamaan: sekali disenggol Nara, kalau masih diam mic berhenti.
+  function liveTick(t) {
+    const L = t.live;
+    if (!L.open || !L.ready || L.inText || Date.now() - Math.max(L.openAt, L.heardAt || 0, L.nudgedAt || 0) < 15000) return;
+    L.nudgedAt = Date.now(); // hitung ulang 15 detik dari sini
+    t.silences++;
+    if (++t.silent > 1) {
+      liveListen(t, false);
+      t.err = 'Nggak kedengeran apa-apa. Ketuk mic kalau udah siap.';
+      setMood('idle');
+      return rerender();
+    }
+    liveText(L, LIVE_NUDGE);
+  }
   function talkMic() {
     const t = ui.talk;
+    if (t && t.live && !t.ended) {
+      const L = t.live;
+      if (!L.ready) return;
+      t.err = '';
+      if (L.open) { liveListen(t, false); setMood('idle'); return rerender(); }
+      liveStopAudio(L);
+      if (L.ai) { liveDone(t); L.skip = true; } // motong Nara: sisa jawabannya dibuang
+      liveListen(t, true);
+      return rerender();
+    }
     if (!SR || !t || t.busy || t.ended || t.loading) return;
     if (ui.rec) { ui.rec.stop(); return; }
     sayToken++;
@@ -1206,13 +1477,15 @@
   function talkAnswer(text, spoken = false, lang = undefined) {
     const t = ui.talk;
     text = String(text || '').trim();
-    if (!t || !text || t.busy || t.ended) return;
+    if (!t || !text || t.busy || t.ended || (t.live && !t.live.ready)) return;
     if (ui.rec) { const r = ui.rec; ui.rec = null; r.stop(); }
     if (t.mode === 'guided') return guidedAnswer(text);
+    if (t.live) { liveStopAudio(t.live); if (t.live.ai) { liveDone(t); t.live.skip = true; } } // ngetik pas Nara ngomong = motong
     if (!spoken) t.turns.push({ text, ms: 0, wait: 0 });
     lang = lang || lng(text);
     t.msgs.push({ who: 'me', text, lang, checked: lang === 'id' }); // nanya/ngobrol pakai bahasa Indonesia bukan kesalahan grammar
     t.suggestions = [];
+    if (t.live) { liveText(t.live, text); setMood('thinking'); return rerender(); }
     replyChat();
   }
   function addCorrection(t, me, c) {
@@ -1293,7 +1566,7 @@
       me.checked = true;
       if (!g || g.ok || t !== ui.talk) return;
       addCorrection(t, me, { better: g.better, note: g.note });
-      if (!ui.rec) rerender(); // jangan ganggu teks yang lagi kamu ucapkan; muncul di giliran berikutnya
+      if (calm()) rerender(); // jangan ganggu teks yang lagi kamu ucapkan; muncul di giliran berikutnya
     } catch (e) {
       if (!(e && e.name === 'AbortError')) me.checked = true; // gagal beneran: jangan diulang terus
     } finally {
@@ -1338,6 +1611,9 @@
   }
   function endTalk() {
     const t = ui.talk;
+    const L = t.live;
+    if (L && L.ai) L.ai.live = false;
+    if (L && !L.me && L.inText.trim()) t.msgs.push({ who: 'me', text: L.inText.trim() }); // keburu "Selesai" sebelum Nara jawab
     stopAll();
     if (t.grammarCtl) t.grammarCtl.abort();
     const mine = t.msgs.filter((m) => m.who === 'me' && !m.skipped);
@@ -1352,7 +1628,7 @@
       ? [['Langsung pas', `${t.good}/${n}`], ['Giliran selesai', `${Math.min(t.i, n)}/${n}`]]
       : [['Durasi', `${mins} mnt`], ['Giliran', stats.turns], ['Tempo', stats.wpm ? `${stats.wpm}/mnt` : '–'], ['Kata/giliran', stats.avgWords], ['Kata pengisi', stats.fillers], ['Diam lama', stats.slowStarts + t.silences]];
     const tips = t.mode === 'ai' ? C.speechTips(stats, t.silences) : [];
-    const pending = t.mode === 'ai' && st.engine !== 'gemini' ? t.msgs.filter((m) => m.who === 'me' && !m.checked) : [];
+    const pending = t.mode === 'ai' && (st.engine !== 'gemini' || t.live) ? t.msgs.filter((m) => m.who === 'me' && !m.checked) : [];
     const corrList = (left) => (t.corrections.length
       ? `<h4>Koreksi selama ngobrol</h4><ul class="fixes">${t.corrections.map((f) => `<li><s lang="en">${esc(f.from)}</s><span lang="en">${esc(f.to)}</span>${f.why ? `<small>${esc(f.why)}</small>` : ''}</li>`).join('')}</ul>`
       : t.mode === 'ai' && !left ? '<p>Nggak ada kalimat yang perlu dikoreksi.</p>' : '') + (left ? `<p class="fine">Lagi ngecek ${left} kalimat lagi…</p>` : '');
@@ -1425,10 +1701,10 @@
         <div class="loadbox" id="loadbox"></div>
         <div class="row"><button class="btn primary" data-act="local-load" ${HAS_GPU ? '' : 'disabled'}>Siapkan sekarang</button><button class="btn" data-act="local-del">Hapus dari perangkat</button></div>
         <p class="fine">Gratis, tanpa key. Download sekali, habis itu jalan offline dan obrolanmu nggak keluar dari perangkat. Butuh GPU: di HP kelas bawah bisa lambat.</p>`;
-    const geminiCard = `<p>Paling pintar, tapi butuh internet. Ambil key gratis di <b>aistudio.google.com/apikey</b>, lalu tempel di sini.</p>
+    const geminiCard = `<p>Paling pintar, tapi butuh internet. Ngobrolnya lewat <b>Gemini Live</b>: Nara dengerin dan jawab langsung pakai suara kayak telepon, bisa bahasa Inggris dan Indonesia dicampur. Ambil key gratis di <b>aistudio.google.com/apikey</b>, lalu tempel di sini.</p>
         <label class="field"><span>API key</span><input id="key" type="password" autocomplete="off" spellcheck="false" value="${esc(st.key)}" placeholder="AIza…"></label>
         <div class="row"><button class="btn primary" data-act="key-save">Simpan</button>${st.key ? '<button class="btn" data-act="key-del">Hapus key</button>' : ''}</div>
-        <p class="fine">Key cuma disimpan di browser ini. Obrolan, esai, dan transkrip dikirim ke Google buat diproses, dan di paket gratis Google boleh memakainya untuk melatih model. Jangan tulis hal pribadi.</p>`;
+        <p class="fine">Key cuma disimpan di browser ini. Obrolan (termasuk rekaman suaramu waktu ngobrol), esai, dan transkrip dikirim ke Google buat diproses, dan di paket gratis Google boleh memakainya untuk melatih model. Jangan ceritain hal pribadi.</p>`;
     const memList = mem.name || (mem.facts || []).length || (mem.weak || []).length
       ? `<ul>${mem.name ? `<li>Nama: ${esc(mem.name)}</li>` : ''}${(mem.facts || []).map((f) => `<li lang="en">${esc(f)}</li>`).join('')}</ul>
         ${(mem.weak || []).length ? `<p class="fine">Pola yang lagi dilatih: <span lang="en">${mem.weak.map((w) => esc(w.to)).join(' · ')}</span></p>` : ''}
@@ -1530,7 +1806,15 @@
     'home-talk': () => home('talk'),
     'talk-mic': () => talkMic(),
     'talk-send': () => { const el = $app.querySelector('#talk-in'); if (el) talkAnswer(el.value); },
-    'talk-say': (el) => { const t = ui.talk; const m = t.msgs[+el.dataset.i]; say([[voiceOf(t), m.text, m.lang]], talkRate()); },
+    'talk-say': (el) => {
+      const t = ui.talk;
+      const m = t.msgs[+el.dataset.i];
+      if (!(t.live && m.audio && m.audio.length && !t.live.closed)) return say([[voiceOf(t), m.text, m.lang]], talkRate());
+      liveListen(t, false); // putar ulang suara Nara yang asli
+      liveStopAudio(t.live);
+      m.audio.forEach((p) => liveQueue(t, p));
+      rerender();
+    },
     'talk-tr': (el) => {
       const t = ui.talk;
       const m = t.msgs[+el.dataset.i];
@@ -1540,7 +1824,7 @@
         aiComplete(C.translateMessages(m.text), { schema: TR_SCHEMA, temperature: 0.2, max: 120 })
           .then((raw) => { m.tr = C.parseField(raw, 'id') || '(Terjemahan gagal dibuat, coba lagi.)'; })
           .catch((e) => { m.tr = friendlyAiError(e); })
-          .finally(() => { m.trLoading = false; if (t === ui.talk && !ui.rec) rerender(); });
+          .finally(() => { m.trLoading = false; if (t === ui.talk && calm()) rerender(); });
       }
       rerender();
     },
@@ -1553,7 +1837,7 @@
       aiComplete(C.suggestMessages(last.text, st.level), { schema: SUG_SCHEMA, temperature: 0.7, max: 80 })
         .then((raw) => { t.suggestions = C.parseField(raw, 'suggestions') || []; })
         .catch((e) => { t.err = friendlyAiError(e); })
-        .finally(() => { t.sugLoading = false; if (t === ui.talk && !ui.rec) rerender(); });
+        .finally(() => { t.sugLoading = false; if (t === ui.talk && calm()) rerender(); });
     },
     'talk-sug': (el) => {
       const t = ui.talk;
@@ -1586,7 +1870,7 @@
     'talk-hint': () => { ui.talk.hint = true; renderTalk(); },
     'talk-hint-say': () => say(ui.talk.sc.script[ui.talk.i].say[0], talkRate()),
     'talk-skip': () => { const t = ui.talk; t.msgs.push({ who: 'me', text: t.sc.script[t.i].say[0], skipped: true }); nextGuided(); },
-    'talk-retry': () => replyChat(),
+    'talk-retry': () => { const t = ui.talk; if (!t.liveLost) return replyChat(); Object.assign(t, { err: '', retry: false }); rerender(); startLive(t); },
     'talk-end': () => endTalk(),
     'talk-quit': () => { const t = ui.talk; if (t.ended || !t.msgs.some((m) => m.who === 'me') || confirm('Keluar? Obrolan ini nggak disimpan.')) home('talk'); },
   };
