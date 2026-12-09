@@ -210,7 +210,9 @@ ${text}`;
       if (!Number.isFinite(v)) return null;
       bands[k] = Math.min(9, Math.max(0, Math.round(v * 2) / 2));
     }
-    const list = (x) => (Array.isArray(x) ? x.filter((s) => typeof s === 'string' && s.trim()) : []);
+    // Model lokal kadang nulis nama kunci JSON jadi isi daftar ("improve [", "fixes [{"): buang.
+    const junk = (s) => /[[\]{}]/.test(s) || /^(summary|strengths|improve|fixes|bands|from|to|why)\W*$/i.test(s);
+    const list = (x) => (Array.isArray(x) ? x.map((s) => (typeof s === 'string' ? s.trim() : '')).filter((s) => s && !junk(s)) : []);
     const fixes = Array.isArray(o.fixes) ? o.fixes.filter((f) => f && f.from && f.to).slice(0, 5) : [];
     return { bands, overall: overallBand(Object.values(bands)), summary: String(o.summary || ''), strengths: list(o.strengths), improve: list(o.improve), fixes };
   }

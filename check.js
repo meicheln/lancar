@@ -79,6 +79,8 @@ ok(sp.words === 103 && sp.wpm === 100 && sp.tips.length >= 2, 'analisis speaking
 // ---------- parser feedback AI ----------
 const fb = C.parseFeedback('```json\n{"bands":{"TR":6.3,"CC":6,"LR":7,"GRA":"5.5"},"summary":"ok","strengths":["a"],"improve":[],"fixes":[{"from":"x","to":"y"},{"from":"","to":"z"}]}\n```', ['TR', 'CC', 'LR', 'GRA']);
 ok(fb && fb.bands.TR === 6.5 && fb.bands.GRA === 5.5 && fb.overall === 6.5 && fb.fixes.length === 1, 'parse feedback');
+const fbJunk = C.parseFeedback('{"bands":{"TR":6},"strengths":["Ide jelas","improve [","fixes [{"," "],"improve":["Kurang contoh","fixes:"]}', ['TR']);
+ok(fbJunk.strengths.join('|') === 'Ide jelas' && fbJunk.improve.join('|') === 'Kurang contoh', 'item sampah di feedback dibuang');
 ok(C.parseFeedback('bukan json', ['TR']) === null && C.parseFeedback('{"bands":{}}', ['TR']) === null, 'feedback rusak ditolak');
 ok(C.feedbackPrompt('writing', 'T', 'E').includes('"TR"') && C.feedbackPrompt('speaking', '', 'E').includes('"FC"'), 'prompt sesuai jenis');
 
