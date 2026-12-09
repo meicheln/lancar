@@ -4,7 +4,7 @@
   const { UNITS, IELTS, TALK } = LANCAR_CONTENT;
   const esc = C.esc;
   const KEY = 'lancar.v1';
-  const GEMINI_MODEL = 'gemini-2.5-flash';
+  const GEMINI_MODEL = 'gemini-3.5-flash-lite'; // 2.5-flash ditutup buat akun baru (404). Lite nggak "mikir" secara bawaan, jadi cepat; thinkingBudget ditolak (400).
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const HAS_TTS = 'speechSynthesis' in window;
   const $app = document.getElementById('app');
@@ -663,7 +663,7 @@
     if (!text) throw new Error(`Gemini balik kosong (${d?.candidates?.[0]?.finishReason || 'tanpa alasan'}).`);
     return text;
   }
-  // Penilaian: 2.5 "mikir" dulu dan itu makan jatah keluaran, jadi batasnya dibuat longgar.
+  // Penilaian: jatah keluaran dibuat longgar biar feedback panjang nggak kepotong.
   const askGemini = (prompt) => callGemini({
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 8192 },
@@ -748,7 +748,7 @@
   const geminiComplete = (messages, { temperature = 0.7, max = 300 } = {}) => callGemini({
     ...(messages[0].role === 'system' && { systemInstruction: { parts: [{ text: messages[0].content }] } }),
     contents: messages.filter((m) => m.role !== 'system').map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-    generationConfig: { responseMimeType: 'application/json', temperature, maxOutputTokens: max + 200, thinkingConfig: { thinkingBudget: 0 } },
+    generationConfig: { responseMimeType: 'application/json', temperature, maxOutputTokens: max + 200 },
   });
   const aiComplete = (messages, opts) => (st.engine === 'gemini' ? geminiComplete(messages, opts) : st.engine === 'ollama' ? ollamaComplete(messages, opts) : localComplete(messages, opts));
   const local = { engine: null, id: null, loading: null, progress: null, queue: Promise.resolve() };
@@ -1515,8 +1515,7 @@
         const raw = await callGemini({
           systemInstruction: { parts: [{ text: C.chatSystem(t.sc, st.level, { memory: memoryOf(t.sc) }) }] },
           contents,
-          // thinkingBudget 0: tanpa "mikir" biar balasan cepat; ini percakapan, bukan penilaian.
-          generationConfig: { responseMimeType: 'application/json', responseSchema: CHAT_SCHEMA, temperature: 0.7, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } },
+          generationConfig: { responseMimeType: 'application/json', responseSchema: CHAT_SCHEMA, temperature: 0.7, maxOutputTokens: 1024 },
         });
         r = C.parseChat(raw, me ? me.text : '');
       } else {
@@ -1600,7 +1599,7 @@
     try {
       const msgs = [{ role: 'system', content: C.MEMORY_SYSTEM }, { role: 'user', content: transcript }];
       const raw = st.engine === 'gemini'
-        ? await callGemini({ systemInstruction: { parts: [{ text: C.MEMORY_SYSTEM }] }, contents: [{ role: 'user', parts: [{ text: transcript }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 512, thinkingConfig: { thinkingBudget: 0 } } })
+        ? await callGemini({ systemInstruction: { parts: [{ text: C.MEMORY_SYSTEM }] }, contents: [{ role: 'user', parts: [{ text: transcript }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 512 } })
         : await aiComplete(msgs, { schema: MEMORY_SCHEMA, temperature: 0.2, max: 200 });
       const add = C.parseMemory(raw);
       if (!add || (!add.name && !add.facts.length)) { if (box()) box().innerHTML = '<p class="fine">Belum ada hal baru yang Nara catat dari obrolan ini.</p>'; return; }
