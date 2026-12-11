@@ -618,6 +618,210 @@ var LANCAR_CONTENT = (function () {
         },
       ],
     },
+    {
+      title: 'Makanan & jumlah',
+      note: 'Benda yang bisa dihitung (egg, apple) punya bentuk jamak; yang tidak bisa dihitung (water, rice, money) tidak. Pakai <b>many</b> untuk yang bisa dihitung dan <b>much</b> untuk yang tidak: <i>How many eggs? How much water?</i> <b>Some</b> untuk kalimat positif dan tawaran, <b>any</b> untuk kalimat tanya dan sangkal: <i>I have some rice. Do you have any milk?</i>',
+      lessons: [
+        {
+          title: 'Di restoran',
+          s: [
+            ['Can I see the menu, please?', 'Boleh saya lihat menunya?'],
+            ["I'd like a bowl of chicken soup.", 'Saya mau semangkuk sup ayam.'],
+            ['Is this dish very spicy?', 'Apakah masakan ini sangat pedas?'],
+            ['Could we have the bill, please?', 'Boleh minta tagihannya?'],
+            ['The fried rice here is delicious.', 'Nasi goreng di sini enak sekali.'],
+          ],
+          v: [['menu', 'daftar menu'], ['spicy', 'pedas'], ['bill', 'tagihan'], ['delicious', 'enak'], ['bowl', 'mangkuk']],
+          f: [
+            ["I'd ___ a glass of iced tea, please.", ['like', 'liking', 'liked'], 0, "'I'd like...' itu cara sopan untuk memesan, artinya 'saya mau...'."],
+            ['Could we have the ___, please? We want to pay.', ['bill', 'menu', 'table'], 0, "Mau bayar → minta 'the bill' (tagihan)."],
+          ],
+        },
+        {
+          title: 'Some & any',
+          s: [
+            ['There is some milk in the fridge.', 'Ada susu di kulkas.'],
+            ["We don't have any eggs.", 'Kami tidak punya telur sama sekali.'],
+            ['Do you have any questions?', 'Apakah kamu punya pertanyaan?'],
+            ['I bought some bread for breakfast.', 'Saya membeli roti untuk sarapan.'],
+            ['Would you like some coffee?', 'Kamu mau kopi?'],
+          ],
+          v: [['fridge', 'kulkas'], ['egg', 'telur'], ['bread', 'roti'], ['question', 'pertanyaan'], ['breakfast', 'sarapan']],
+          f: [
+            ['Is there ___ sugar in the kitchen?', ['any', 'some', 'many'], 0, 'Kalimat tanya biasa → any.'],
+            ['I need ___ water. I am thirsty.', ['some', 'any', 'many'], 0, 'Kalimat positif → some. Water tidak bisa dihitung, jadi bukan many.'],
+          ],
+        },
+        {
+          title: 'Much & many',
+          s: [
+            ['How many students are in your class?', 'Ada berapa mahasiswa di kelasmu?'],
+            ['How much money do you need?', 'Berapa banyak uang yang kamu butuhkan?'],
+            ["I don't drink much coffee.", 'Saya tidak banyak minum kopi.'],
+            ['There are a lot of people at the market.', 'Ada banyak orang di pasar.'],
+            ['I have a few friends in Jakarta.', 'Saya punya beberapa teman di Jakarta.'],
+          ],
+          v: [['how many', 'berapa (bisa dihitung)'], ['how much', 'berapa (tidak bisa dihitung)'], ['a lot of', 'banyak'], ['a few', 'beberapa'], ['a little', 'sedikit']],
+          f: [
+            ['How ___ rice do you want?', ['much', 'many', 'few'], 0, 'Rice (nasi) tidak bisa dihitung → much.'],
+            ['There are too ___ cars in the city.', ['many', 'much', 'little'], 0, 'Cars bisa dihitung (jamak) → many.'],
+          ],
+        },
+      ],
+    },
+    {
+      title: 'A, an, the & pola kata kerja',
+      note: '<b>a</b> sebelum bunyi konsonan, <b>an</b> sebelum bunyi vokal: <i>a book, an apple, an hour</i>. <b>the</b> untuk benda yang sudah jelas atau sudah disebut. Sebagian kata kerja diikuti <b>-ing</b> (enjoy, finish, avoid, mind, keep): <i>I enjoy cooking.</i> Sebagian lagi diikuti <b>to</b> + kata kerja (want, decide, plan, hope): <i>I want to travel.</i>',
+      lessons: [
+        {
+          title: 'A, an, the',
+          s: [
+            ['I eat an apple every morning.', 'Saya makan apel setiap pagi.', ['Every morning I eat an apple']],
+            ['She is an engineer at a big company.', 'Dia seorang insinyur di perusahaan besar.'],
+            ['Please close the door.', 'Tolong tutup pintunya.'],
+            ['We waited for an hour.', 'Kami menunggu selama satu jam.'],
+            ['The sun rises in the east.', 'Matahari terbit di timur.'],
+          ],
+          v: [['engineer', 'insinyur'], ['hour', 'jam (lamanya)'], ['east', 'timur'], ['door', 'pintu'], ['company', 'perusahaan']],
+          f: [
+            ['He is ___ honest man.', ['an', 'a', 'the'], 0, "Huruf h di 'honest' tidak dibaca, jadi bunyi awalnya vokal → an."],
+            ['Can you turn off ___ light, please?', ['the', 'a', 'an'], 0, 'Lampu yang dimaksud sudah jelas (lampu di ruangan ini) → the.'],
+          ],
+        },
+        {
+          title: 'Enjoy + -ing',
+          s: [
+            ['I enjoy cooking for my family.', 'Saya suka memasak untuk keluarga saya.'],
+            ['She finished writing her thesis.', 'Dia sudah selesai menulis skripsinya.'],
+            ['Try to avoid eating late at night.', 'Usahakan hindari makan larut malam.'],
+            ['Do you mind opening the window?', 'Apakah kamu keberatan membuka jendela?'],
+            ['He keeps checking his phone.', 'Dia terus-terusan mengecek ponselnya.'],
+          ],
+          v: [['enjoy', 'menikmati'], ['finish', 'menyelesaikan'], ['avoid', 'menghindari'], ['mind', 'keberatan'], ['keep', 'terus (melakukan)']],
+          f: [
+            ['I enjoy ___ to music.', ['listening', 'to listen', 'listen'], 0, 'Setelah enjoy, kata kerjanya pakai -ing.'],
+            ['Have you finished ___ your homework?', ['doing', 'to do', 'do'], 0, 'Setelah finish, kata kerjanya pakai -ing.'],
+          ],
+        },
+        {
+          title: 'Want + to',
+          s: [
+            ['I want to study abroad.', 'Saya ingin kuliah di luar negeri.'],
+            ['We decided to take the train.', 'Kami memutuskan naik kereta.'],
+            ['She is planning to open a cafe.', 'Dia berencana membuka kafe.'],
+            ['Remember to lock the door.', 'Jangan lupa mengunci pintu.'],
+            ['They hope to finish the project soon.', 'Mereka berharap bisa segera menyelesaikan proyeknya.'],
+          ],
+          v: [['abroad', 'luar negeri'], ['decide', 'memutuskan'], ['plan', 'berencana'], ['lock', 'mengunci'], ['hope', 'berharap']],
+          f: [
+            ['I decided ___ English every day.', ['to practise', 'practising', 'practise'], 0, 'Setelah decide, pakai to + kata kerja.'],
+            ['He wants ___ a new laptop.', ['to buy', 'buying', 'buy'], 0, 'Setelah want, pakai to + kata kerja.'],
+          ],
+        },
+      ],
+    },
+    {
+      title: 'Perasaan & kebiasaan',
+      note: 'Akhiran <b>-ed</b> untuk perasaan orang, <b>-ing</b> untuk hal yang menyebabkannya: <i>I am bored because the movie is boring.</i> <b>Used to</b> + kata kerja dasar untuk kebiasaan dulu yang sekarang sudah tidak: <i>I used to play football.</i> Di kalimat tanya dan sangkal (setelah did) jadi <b>use to</b>: <i>Did you use to live here?</i>',
+      lessons: [
+        {
+          title: 'Bored atau boring?',
+          s: [
+            ['I am bored because the lecture is boring.', 'Saya bosan karena kuliahnya membosankan.'],
+            ['She was surprised by the news.', 'Dia terkejut dengan berita itu.'],
+            ['The results were very disappointing.', 'Hasilnya sangat mengecewakan.'],
+            ['Are you interested in photography?', 'Apakah kamu tertarik dengan fotografi?'],
+            ['I felt tired after the long trip.', 'Saya merasa lelah setelah perjalanan panjang.', ['After the long trip I felt tired']],
+          ],
+          v: [['bored', 'bosan'], ['boring', 'membosankan'], ['surprised', 'terkejut'], ['disappointing', 'mengecewakan'], ['interested', 'tertarik']],
+          f: [
+            ['The movie was so ___ that I fell asleep.', ['boring', 'bored', 'bore'], 0, 'Filmnya yang bikin bosan → -ing (boring).'],
+            ['I am ___ in learning Japanese.', ['interested', 'interesting', 'interest'], 0, 'Perasaan orangnya (saya tertarik) → -ed (interested).'],
+          ],
+        },
+        {
+          title: 'Menggambarkan orang',
+          s: [
+            ['My sister is tall and has long hair.', 'Kakak perempuan saya tinggi dan berambut panjang.'],
+            ['He is very friendly and easy to talk to.', 'Dia sangat ramah dan enak diajak ngobrol.'],
+            ['Our teacher is strict but fair.', 'Guru kami tegas tapi adil.'],
+            ['What does your best friend look like?', 'Sahabatmu penampilannya seperti apa?'],
+            ['She is the most hardworking person I know.', 'Dia orang paling rajin yang saya kenal.'],
+          ],
+          v: [['friendly', 'ramah'], ['strict', 'tegas'], ['fair', 'adil'], ['hardworking', 'rajin'], ['look like', 'kelihatan seperti']],
+          f: [
+            ['What does he ___ like? — He is tall and thin.', ['look', 'looks', 'looking'], 0, "Tanya penampilan: 'What does he look like?'. Setelah does, kata kerjanya bentuk dasar."],
+            ['She ___ long black hair.', ['has', 'have', 'is'], 0, 'Rambut itu dimiliki → has (subjeknya she, jadi bukan have).'],
+          ],
+        },
+        {
+          title: 'Dulu (used to)',
+          s: [
+            ['I used to live in Bandar Lampung.', 'Dulu saya tinggal di Bandar Lampung.'],
+            ['He used to smoke, but he stopped last year.', 'Dulu dia merokok, tapi dia berhenti tahun lalu.'],
+            ['Did you use to play games every day?', 'Dulu kamu main game setiap hari?'],
+            ["We didn't use to have a car.", 'Dulu kami tidak punya mobil.'],
+            ['There used to be a cinema here.', 'Dulu ada bioskop di sini.'],
+          ],
+          v: [['used to', 'dulu (kebiasaan)'], ['smoke', 'merokok'], ['stop', 'berhenti'], ['cinema', 'bioskop'], ['every day', 'setiap hari']],
+          f: [
+            ['I ___ play football when I was a child.', ['used to', 'use to', 'was used to'], 0, 'Kebiasaan masa lalu di kalimat positif → used to.'],
+            ['Did you ___ live near the beach?', ['use to', 'used to', 'using to'], 0, 'Setelah did, pakai bentuk dasar: use to.'],
+          ],
+        },
+      ],
+    },
+    {
+      title: 'Ngobrol santai',
+      note: '<b>Phrasal verb</b> = kata kerja + kata kecil, artinya bisa berubah total: <i>give up</i> (menyerah), <i>find out</i> (mencari tahu). <b>Question tag</b> dipakai seperti "kan?" untuk minta persetujuan. Kalimat positif → tag negatif, kalimat negatif → tag positif, pakai kata bantu yang sama: <i>It is hot, isn\'t it? You don\'t smoke, do you?</i>',
+      lessons: [
+        {
+          title: 'Phrasal verb',
+          s: [
+            ["Don't give up, you can do it.", 'Jangan menyerah, kamu pasti bisa.'],
+            ['I need to find out the exam schedule.', 'Saya perlu mencari tahu jadwal ujian.'],
+            ['Please turn off your phone during the test.', 'Tolong matikan ponselmu selama tes.'],
+            ['She looks after her little brother.', 'Dia menjaga adik laki-lakinya.'],
+            ['We ran out of rice this morning.', 'Beras kami habis tadi pagi.', ['This morning we ran out of rice']],
+          ],
+          v: [['give up', 'menyerah'], ['find out', 'mencari tahu'], ['turn off', 'mematikan'], ['look after', 'menjaga'], ['run out of', 'kehabisan']],
+          f: [
+            ['Can you ___ the TV? I want to sleep.', ['turn off', 'turn on', 'turn up'], 0, 'Mau tidur → TV-nya dimatikan: turn off.'],
+            ['My grandmother ___ my cat when I travel.', ['looks after', 'looks for', 'looks at'], 0, 'Look after = menjaga. Look for = mencari, look at = melihat.'],
+          ],
+        },
+        {
+          title: 'Basa-basi',
+          s: [
+            ['How was your weekend?', 'Akhir pekanmu gimana?'],
+            ['Long time no see!', 'Lama nggak ketemu!'],
+            ['What have you been up to lately?', 'Akhir-akhir ini kamu lagi sibuk apa?'],
+            ['It was nice talking to you.', 'Senang ngobrol sama kamu.'],
+            ['See you around, take care!', 'Sampai ketemu lagi, hati-hati ya!'],
+          ],
+          v: [['weekend', 'akhir pekan'], ['lately', 'akhir-akhir ini'], ['take care', 'hati-hati'], ['nice', 'menyenangkan'], ['see you', 'sampai jumpa']],
+          f: [
+            ['What have you been ___ to lately?', ['up', 'on', 'in'], 0, "'What have you been up to?' artinya 'lagi sibuk apa?'."],
+            ['It was nice ___ to you. See you!', ['talking', 'talk', 'talked'], 0, "Pola tetap: 'It was nice talking to you.'"],
+          ],
+        },
+        {
+          title: 'Kan? (question tag)',
+          s: [
+            ["It's hot today, isn't it?", 'Hari ini panas, ya?'],
+            ["You are a student, aren't you?", 'Kamu mahasiswa, kan?'],
+            ["She doesn't eat meat, does she?", 'Dia nggak makan daging, kan?'],
+            ["They went to Bali last year, didn't they?", 'Mereka ke Bali tahun lalu, kan?'],
+            ["You can swim, can't you?", 'Kamu bisa berenang, kan?'],
+          ],
+          v: [['meat', 'daging'], ['swim', 'berenang'], ['hot', 'panas'], ['last year', 'tahun lalu'], ['agree', 'setuju']],
+          f: [
+            ['You like coffee, ___ you?', ["don't", 'do', "aren't"], 0, "Kalimat positif dengan kata kerja biasa (simple present) → tag negatif pakai don't: don't you?"],
+            ["He isn't coming, ___ he?", ['is', "isn't", 'does'], 0, 'Kalimat negatif → tag positif dengan kata bantu yang sama (is): is he?'],
+          ],
+        },
+      ],
+    },
   ];
 
   const TFNG = ['TRUE', 'FALSE', 'NOT GIVEN'];
