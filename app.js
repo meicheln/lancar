@@ -1735,6 +1735,9 @@
           ${{ local: localCard, ollama: ollamaCard, gemini: geminiCard }[st.engine]}</section>
         <section class="card"><h2>Suara</h2><p class="fine">${kokoro ? `Suara natural aktif: Kokoro jalan di laptop ini, temponya ikut suasana kalimat.${stt ? ' Pas ngobrol, mic juga nebak sendiri kamu ngomong bahasa Inggris atau Indonesia.' : ''}` :'Lagi pakai suara bawaan browser. Buat suara yang lebih hidup di laptop, jalankan <b>voice/suara-nara.cmd</b> dari folder Lancar.'}</p></section>
         <section class="card"><h2>Yang diingat Nara</h2>${memList}<p class="fine">Tersimpan di browser ini saja.</p></section>
+        ${matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '' : `<section class="card"><h2>Pasang di HP</h2>
+          <p class="fine">Lancar bisa dipasang kayak aplikasi: ada ikon di layar utama dan tampil layar penuh. Pelajaran, Ulang, dan latihan Reading tetap bisa dibuka tanpa internet; Nara dan feedback AI tetap butuh internet (atau Ollama di laptop).</p>
+          ${installEvt ? '<button class="btn primary" data-act="install">Pasang Lancar</button>' : '<p class="fine">Di Chrome: menu ⋮ → <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>. Di iPhone (Safari): tombol Bagikan → <b>Tambah ke Layar Utama</b>.</p>'}</section>`}
         <section class="card"><h2>Data</h2><p class="fine">Progres (XP, streak, pelajaran, band) tersimpan di browser ini saja. Ganti HP atau browser berarti mulai dari nol.</p></section>
       </section></div>`;
     if (st.engine === 'local' && HAS_GPU) refreshLocalStatus();
@@ -1799,6 +1802,7 @@
     'skip-speak': () => { run.done++; nextItem(); },
     m: (el) => matchTap(el.dataset.side, +el.dataset.p),
     mock: () => startMock(),
+    install: async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; settings(); },
     prac: (el) => startPractice(el.dataset.kind),
     play: (el) => { say(grp.groups[grp.gi].set.lines); el.querySelector('span').textContent = 'Putar lagi'; },
     gsubmit: (el) => gsubmit(el),
@@ -1935,6 +1939,12 @@
   }
   document.addEventListener('visibilitychange', checkUpdate);
   setInterval(checkUpdate, 10 * 60e3);
+
+  // Bisa dipasang kayak aplikasi dan dibuka offline (sw.js). Tombol pasang di Pengaturan muncul kalau browser ngizinin.
+  let installEvt = null;
+  addEventListener('beforeinstallprompt', (e) => { installEvt = e; });
+  addEventListener('appinstalled', () => { installEvt = null; toast('Lancar terpasang. Buka dari layar utama.'); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* file:// atau mode privat: jalan tanpa offline */ });
 
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; // jalur yang ngatur scroll, bukan browser
   home('learn');

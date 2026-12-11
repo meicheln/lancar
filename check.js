@@ -158,4 +158,11 @@ ok(C.parseField('{"id":"Keren!"}', 'id') === 'Keren!' && C.parseField('{"id":""}
 ok(C.parseField('{"suggestions":["\\"Yeah!\\"","Not really.","Maybe."]}', 'suggestions').join('|') === 'Yeah!|Not really.', 'parse saran: buang kutip, maksimal 2');
 ok(C.translateMessages('Hi').length === 2 && C.suggestMessages('How are you?', 'beginner')[0].content.includes('A2'), 'pesan terjemahan & saran');
 
+// ---------- PWA: file yang disimpan buat offline & ikon manifest harus ada, kalau nggak sw.js gagal dipasang ----------
+const fs = require('fs');
+const shell = JSON.parse(fs.readFileSync('sw.js', 'utf8').match(/const SHELL = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
+shell.filter((f) => f !== './').forEach((f) => ok(fs.existsSync(f), `sw.js nyimpen file yang nggak ada: ${f}`));
+const mf = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
+ok(mf.icons.some((i) => i.sizes === '192x192') && mf.icons.some((i) => i.sizes === '512x512') && mf.icons.every((i) => fs.existsSync(i.src)), 'ikon manifest kurang/hilang');
+
 console.log(`OK: ${n} cek lolos`);
