@@ -621,12 +621,13 @@ var LANCAR_CONTENT = (function () {
   ];
 
   const TFNG = ['TRUE', 'FALSE', 'NOT GIVEN'];
+  const YNNG = ['YES', 'NO', 'NOT GIVEN'];
 
   // Soal IELTS: {q, o:[pilihan], a:indeks} untuk pilihan ganda, {q, a:['jawaban', 'variasi']} untuk isian.
   const IELTS = {
     listening: [
       {
-        title: 'Pendaftaran gym (Part 1)',
+        title: 'Pendaftaran gym (Part 1)', part: 1,
         instr: 'Lengkapi formulir. Tulis SATU KATA dan/atau SATU ANGKA untuk tiap jawaban.',
         lines: [
           ['W', 'Good morning, Riverside Sports Centre. How can I help you?'],
@@ -651,7 +652,7 @@ var LANCAR_CONTENT = (function () {
         ],
       },
       {
-        title: 'Tur perpustakaan kampus (Part 2)',
+        title: 'Tur perpustakaan kampus (Part 2)', part: 2,
         instr: 'Pilih jawaban yang benar: A, B, atau C.',
         lines: [
           ['W', "Welcome to the university library. Let me tell you a few things before you start. The library is open from eight in the morning until ten at night on weekdays, but on weekends it closes at six in the evening. On the ground floor you'll find the help desk and the computer area. If you need a quiet place to study, go to the third floor, where talking is not allowed. Group study rooms are on the second floor, and you can book them online for up to two hours a day. You can borrow up to ten books at a time, and the loan period is three weeks. If you return a book late, you'll pay a fine of fifty cents per day. Finally, printing is available on every floor, but you need to add money to your student card first."],
@@ -665,7 +666,7 @@ var LANCAR_CONTENT = (function () {
         ],
       },
       {
-        title: 'Diskusi proyek (Part 3)',
+        title: 'Diskusi proyek (Part 3)', part: 3,
         instr: 'Pilih jawaban yang benar: A, B, atau C.',
         lines: [
           ['M', 'So, Lisa, have you decided on a topic for our environmental science project?'],
@@ -688,7 +689,7 @@ var LANCAR_CONTENT = (function () {
         ],
       },
       {
-        title: 'Pesan tur kota (Part 1)',
+        title: 'Pesan tur kota (Part 1)', part: 1,
         instr: 'Lengkapi formulir. Tulis SATU KATA dan/atau SATU ANGKA untuk tiap jawaban.',
         lines: [
           ['W', 'Good afternoon, City Explorer Tours. How can I help?'],
@@ -711,7 +712,7 @@ var LANCAR_CONTENT = (function () {
         ],
       },
       {
-        title: 'Pengumuman pameran kesehatan (Part 2)',
+        title: 'Pengumuman pameran kesehatan (Part 2)', part: 2,
         instr: 'Pilih jawaban yang benar: A, B, atau C.',
         lines: [
           ['W', 'Good morning, listeners. This Sunday, the city hospital is holding a free health fair in Central Park. The fair runs from nine in the morning until two in the afternoon. Nurses will check your blood pressure and blood sugar at no cost, and doctors will give short talks about healthy eating. Children can join a fun activity zone near the main entrance. Please note that parking at the park is very limited, so visitors are advised to take the bus. Anyone who wants a free eye test should register online before Friday, because places are limited to one hundred people.'],
@@ -725,7 +726,7 @@ var LANCAR_CONTENT = (function () {
         ],
       },
       {
-        title: 'Kuliah: alat kesehatan wearable (Part 4)',
+        title: 'Kuliah: alat kesehatan wearable (Part 4)', part: 4,
         instr: 'Lengkapi catatan. Tulis SATU KATA untuk tiap jawaban.',
         lines: [
           ['M', "Today I'd like to talk about wearable health devices. These are small electronic devices, such as smartwatches, that people wear on their bodies. Most of them use optical sensors, which shine green light into the skin to measure heart rate. The light is absorbed by blood, so changes in the reflected light show each heartbeat. Some newer devices can also estimate the amount of oxygen in the blood. However, these measurements are less accurate when the user is moving quickly, because movement creates noise in the signal. For this reason, doctors still use medical equipment for diagnosis. In the future, researchers hope that wearables will warn patients about health problems before symptoms appear."],
@@ -736,6 +737,122 @@ var LANCAR_CONTENT = (function () {
           { q: 'Some devices can estimate the amount of ______ in the blood.', a: ['oxygen'], why: "'Estimate the amount of oxygen in the blood.'" },
           { q: 'Measurements are less accurate when the user is ______ quickly.', a: ['moving'], why: "'When the user is moving quickly.'" },
           { q: 'Movement creates ______ in the signal.', a: ['noise'], why: "'Movement creates noise in the signal.'" },
+        ],
+      },
+      {
+        title: 'Tanya kamar sewaan (Part 1)', part: 1,
+        instr: 'Lengkapi formulir. Tulis SATU KATA dan/atau SATU ANGKA untuk tiap jawaban.',
+        lines: [
+          ['W', 'Hello, Greenway Lettings. Sarah speaking.'],
+          ['M', "Hi, I'm calling about the room you advertised on Park Road."],
+          ['W', "Ah yes, the room in the shared house. It's still available."],
+          ['M', 'Great. How much is the rent?'],
+          ['W', "It's five hundred and twenty pounds a month. That includes water and the internet, but electricity is extra."],
+          ['M', 'OK. And how many people live in the house?'],
+          ['W', 'Four others, all postgraduate students.'],
+          ['M', 'That sounds quiet. Is there anywhere to keep a bicycle?'],
+          ['W', "Yes, there's a shed in the garden."],
+          ['M', 'Perfect. Could I come and see the room?'],
+          ['W', 'Sure. How about Thursday at half past five?'],
+          ['M', "That works. My name's Ahmed Rahman. That's R, A, H, M, A, N."],
+        ],
+        qs: [
+          { q: 'Address: ______ Road', a: ['park'], why: "'The room you advertised on Park Road.'" },
+          { q: 'Monthly rent: £______', a: ['520', 'five hundred and twenty'], why: "'Five hundred and twenty pounds a month.'" },
+          { q: 'Not included in the rent: ______', a: ['electricity'], why: "Air dan internet sudah termasuk, 'but electricity is extra'." },
+          { q: 'Bicycles can be kept in the ______', a: ['shed', 'garden shed'], why: "'There's a shed in the garden.' Jawabannya shed, bukan garden." },
+          { q: 'Viewing day: ______', a: ['thursday'], why: "'How about Thursday at half past five?'" },
+          { q: "Caller's surname: ______", a: ['rahman'], why: 'Dia mengeja: R-A-H-M-A-N.' },
+        ],
+      },
+      {
+        title: 'Briefing relawan festival (Part 2)', part: 2,
+        instr: 'Pilih jawaban yang benar: A, B, atau C.',
+        lines: [
+          ['M', "Thanks for volunteering at this year's Harbour Food Festival. I'll quickly go through the main points. The festival runs for three days, from Friday to Sunday, but most of you will work only one shift. Shifts are five hours long, and you'll get a free lunch voucher for each one. Please come to the volunteer tent, which is behind the main stage, at least fifteen minutes before your shift begins. You'll collect your orange T-shirt there. Please don't wear your own festival clothes, because visitors need to recognise you easily. Most of you will help at the information points, giving directions and answering questions, and a smaller group will work at the recycling stations. If it rains, the festival will continue, but the cooking demonstrations will move into the town hall. Finally, if you can't come to your shift, please send a message to the volunteer coordinator, Maria, as early as possible, rather than calling the main office."],
+        ],
+        qs: [
+          { q: 'How long is each shift?', o: ['five hours', 'three hours', 'all day'], a: 0, why: "'Shifts are five hours long.' Angka tiga itu jumlah hari festival." },
+          { q: 'Where is the volunteer tent?', o: ['next to the main stage', 'opposite the town hall', 'behind the main stage'], a: 2, why: "'The volunteer tent, which is behind the main stage.'" },
+          { q: 'Volunteers must wear', o: ['an orange T-shirt', 'their own festival clothes', 'a name badge'], a: 0, why: "'You'll collect your orange T-shirt there. Please don't wear your own festival clothes.'" },
+          { q: 'What will happen if it rains?', o: ['The festival will be cancelled.', 'The cooking demonstrations will move indoors.', 'All shifts will be shorter.'], a: 1, why: "'The festival will continue, but the cooking demonstrations will move into the town hall.'" },
+          { q: 'Volunteers who cannot come to their shift should', o: ['call the main office', 'find another volunteer', 'send a message to Maria'], a: 2, why: "'Send a message to the volunteer coordinator, Maria... rather than calling the main office.'" },
+        ],
+      },
+      {
+        title: 'Masukan presentasi dari dosen (Part 3)', part: 3,
+        instr: 'Pilih jawaban yang benar: A, B, atau C.',
+        lines: [
+          ['W', "So, Tom, let's talk about your presentation on renewable energy. Overall, I thought it was well organised."],
+          ['M', 'Thanks. I was worried it was too long.'],
+          ['W', 'Actually, the length was fine. You finished within the twelve minutes. My main concern was the slides. Some of them had far too much text.'],
+          ['M', 'Yes, I noticed people were reading instead of listening to me.'],
+          ['W', 'Exactly. Try to use one key idea per slide, with a chart or a picture to support it.'],
+          ['M', 'OK. What about my speaking?'],
+          ['W', 'You spoke clearly, but quite fast at the beginning. I think you were nervous. It got better after the first few minutes.'],
+          ['M', "That's true. I practised at home, but only by myself."],
+          ['W', "Next time, practise in front of a friend. It's much closer to the real situation. And one more thing: one of the websites you used for the statistics on solar power isn't very reliable."],
+          ['M', 'Should I use journal articles instead?'],
+          ['W', "Yes, or reports from international energy organisations. They're updated regularly."],
+        ],
+        qs: [
+          { q: 'What did the tutor think about the length of the presentation?', o: ['It was too long.', 'It was acceptable.', 'It was too short.'], a: 1, why: "Tom khawatir kepanjangan, tapi dosennya bilang 'the length was fine'." },
+          { q: "What was the tutor's main criticism of the slides?", o: ['They contained too much text.', 'They had too many charts.', 'They were difficult to see.'], a: 0, why: "'Some of them had far too much text.'" },
+          { q: 'When did Tom speak too quickly?', o: ['throughout the presentation', 'while answering questions', 'at the start'], a: 2, why: "'Quite fast at the beginning... It got better after the first few minutes.'" },
+          { q: 'The tutor suggests that Tom should practise', o: ['with a friend', 'by recording himself', 'in the lecture room'], a: 0, why: "'Next time, practise in front of a friend.'" },
+          { q: "Why does the tutor question one of Tom's sources?", o: ['It was too old.', 'It was too technical.', 'It was not reliable.'], a: 2, why: "Salah satu website-nya 'isn't very reliable'." },
+        ],
+      },
+      {
+        title: 'Rencana survei kantin (Part 3)', part: 3,
+        instr: 'Lengkapi catatan. Tulis SATU KATA dan/atau SATU ANGKA untuk tiap jawaban.',
+        lines: [
+          ['M', "Jenny, have you thought about how we're going to do the survey for our marketing assignment?"],
+          ['W', "I think we should focus on the campus canteen. Everyone uses it, so it'll be easy to find people."],
+          ['M', 'Good idea. Should we do it online or face to face?'],
+          ['W', "Online surveys are quicker, but last term hardly anyone replied to them. I'd rather stand outside the canteen at lunchtime and ask people directly."],
+          ['M', 'Fair enough. How many people should we aim for?'],
+          ['W', "The lecturer said at least fifty, but let's try for eighty, in case some answers are incomplete."],
+          ['M', 'OK. And what should we ask about? Prices, obviously.'],
+          ['W', "Yes, and the choice of food. A lot of students complain that there aren't enough vegetarian options."],
+          ['M', 'Right. What about the opening hours? The canteen closes at three, which is quite early.'],
+          ['W', "Good point, let's include that too. Then we can put the results into a spreadsheet and make some charts for the report."],
+        ],
+        qs: [
+          { q: 'Location: outside the campus ______', a: ['canteen'], why: "'Stand outside the canteen at lunchtime.'" },
+          { q: 'Method: ask people directly at ______', a: ['lunchtime', 'lunch time', 'lunch'], why: "Survei online jarang dibalas, jadi mereka tanya langsung 'at lunchtime'." },
+          { q: 'Target number of people: ______', a: ['80', 'eighty'], why: "Dosen minta minimal 50, tapi mereka 'try for eighty'." },
+          { q: 'Many students want more ______ options.', a: ['vegetarian'], why: "'There aren't enough vegetarian options.'" },
+          { q: 'The canteen closes at ______ p.m.', a: ['3', 'three', '3.00', '3:00'], why: "'The canteen closes at three.'" },
+        ],
+      },
+      {
+        title: 'Kuliah: pulau panas perkotaan (Part 4)', part: 4,
+        instr: 'Lengkapi catatan. Tulis SATU KATA untuk tiap jawaban.',
+        lines: [
+          ['W', "In today's lecture, we'll look at the urban heat island effect. This term describes the way cities are often several degrees warmer than the countryside around them, especially at night. There are three main causes. First, materials such as concrete and asphalt absorb heat from the sun during the day and release it slowly after dark. Second, cities have less vegetation. Trees and plants cool the air because water evaporates from their leaves. Third, cars, air conditioners and factories all produce waste heat. The effect is not just uncomfortable. It increases energy use, because people run air conditioners for longer, and it can be dangerous for elderly people during heatwaves. Fortunately, there are solutions. Painting roofs white reflects more sunlight, and planting trees along streets provides shade. Some cities are also building green roofs, which are covered with plants."],
+        ],
+        qs: [
+          { q: 'Cities are warmer than the countryside, especially at ______.', a: ['night'], why: "'Several degrees warmer... especially at night.'" },
+          { q: 'Concrete and asphalt ______ heat during the day.', a: ['absorb'], why: "'Concrete and asphalt absorb heat from the sun during the day.'" },
+          { q: 'Plants cool the air when water evaporates from their ______.', a: ['leaves'], why: "'Water evaporates from their leaves.'" },
+          { q: 'The effect increases ______ use.', a: ['energy'], why: "'It increases energy use, because people run air conditioners for longer.'" },
+          { q: 'Painting roofs ______ reflects more sunlight.', a: ['white'], why: "'Painting roofs white reflects more sunlight.'" },
+          { q: 'Green roofs are covered with ______.', a: ['plants'], why: "'Green roofs, which are covered with plants.'" },
+        ],
+      },
+      {
+        title: 'Kuliah: sejarah vaksinasi (Part 4)', part: 4,
+        instr: 'Lengkapi catatan. Tulis SATU KATA dan/atau SATU ANGKA untuk tiap jawaban.',
+        lines: [
+          ['M', "Today we're going to look at the early history of vaccination. In the eighteenth century, smallpox was one of the most feared diseases in the world. An English doctor, Edward Jenner, noticed that milkmaids who had caught cowpox, a mild disease from cows, rarely became ill with smallpox. In 1796, he tested this idea by taking material from a cowpox sore and putting it into a small cut on the arm of a young boy. A few weeks later, he exposed the boy to smallpox, and the boy did not become sick. Jenner called his method vaccination, from the Latin word vacca, which means cow. At first, many people were suspicious of the idea, and some cartoons even showed patients growing parts of a cow. However, the method spread quickly across Europe and beyond. Nearly two centuries later, after a worldwide vaccination campaign, the World Health Organization declared in 1980 that smallpox had been eradicated. It is still the only human disease that has been completely eliminated."],
+        ],
+        qs: [
+          { q: 'Jenner noticed that ______ who had caught cowpox rarely got smallpox.', a: ['milkmaids', 'milkmaid'], why: "'Milkmaids who had caught cowpox... rarely became ill with smallpox.'" },
+          { q: 'Year of his first test: ______', a: ['1796'], why: "'In 1796, he tested this idea.'" },
+          { q: 'The Latin word vacca means ______.', a: ['cow'], why: "'The Latin word vacca, which means cow.'" },
+          { q: 'At first, many people were ______ of the method.', a: ['suspicious'], why: "'At first, many people were suspicious of the idea.'" },
+          { q: 'Smallpox was declared eradicated in ______.', a: ['1980'], why: "'The World Health Organization declared in 1980 that smallpox had been eradicated.'" },
         ],
       },
     ],
@@ -828,6 +945,97 @@ var LANCAR_CONTENT = (function () {
           { q: 'In spaced repetition, the time between reviews', o: ['stays the same', 'becomes longer each time', 'becomes shorter each time', 'depends on the teacher'], a: 1, why: "Paragraf 2: 'with the gaps between reviews becoming longer each time'." },
           { q: "Ebbinghaus's pattern of memory loss is called the forgetting ______. (ONE WORD)", a: ['curve'], why: "Paragraf 1: 'This pattern became known as the forgetting curve.'" },
           { q: 'Trying to recall an answer instead of rereading it is called ______ practice. (ONE WORD)', a: ['retrieval'], why: "Paragraf 2: 'retrieval practice, which means trying to recall an answer'." },
+        ],
+      },
+      {
+        title: "Coffee's Long Journey to Indonesia",
+        text: [
+          'Coffee is now grown in more than fifty countries, but the plant most likely came from the highlands of Ethiopia. A popular legend tells of a goat herder who noticed that his animals became unusually lively after eating red berries from a certain bush, although there is no historical evidence that the story is true. By the fifteenth century, coffee was being grown and traded in Yemen, and coffee houses soon became popular meeting places across the Middle East.',
+          "European traders were keen to break the Arab control of the coffee trade. At the end of the seventeenth century, the Dutch brought coffee plants to Java, and within a few decades the island was exporting beans to Europe. Coffee became so closely linked with the island that 'java' is still used as an informal word for coffee in American English. Under Dutch colonial rule, however, many Javanese farmers were forced to grow coffee and other export crops instead of food for their own families.",
+          "Today Indonesia is one of the world's largest coffee producers. Most of its coffee is robusta, a hardy variety that grows well at lower altitudes, but the country is also known for high-quality arabica from regions such as Gayo in Aceh and Toraja in Sulawesi. Many of these beans are grown by smallholders who farm only one or two hectares, and researchers argue that helping these farmers adapt to changing rainfall will be essential for the industry's future.",
+        ],
+        qs: [
+          { q: 'The coffee plant most likely originated in Ethiopia.', o: TFNG, a: 0, why: "Paragraf 1: 'the plant most likely came from the highlands of Ethiopia'." },
+          { q: 'Historians have confirmed the story of the goat herder.', o: TFNG, a: 1, why: "Paragraf 1: 'there is no historical evidence that the story is true'." },
+          { q: 'Coffee houses in the Middle East were mainly used by merchants.', o: TFNG, a: 2, why: "Teks cuma bilang coffee houses jadi 'popular meeting places'; siapa yang datang tidak disebut." },
+          { q: 'The Dutch brought coffee plants to Java in the eighteenth century.', o: TFNG, a: 1, why: "Paragraf 2: 'at the end of the seventeenth century', bukan abad ke-18." },
+          { q: 'Most of the coffee grown in Indonesia is arabica.', o: TFNG, a: 1, why: "Paragraf 3: 'Most of its coffee is robusta'. Arabica disebut sebagai yang berkualitas tinggi, bukan yang terbanyak." },
+          { q: 'What does the writer say about Javanese farmers under Dutch rule?', o: ['They became wealthy from coffee exports.', 'Many were forced to grow export crops.', 'They refused to grow coffee.', 'They sold coffee directly to Europe.'], a: 1, why: "Paragraf 2: 'many Javanese farmers were forced to grow coffee and other export crops'." },
+          { q: "'Java' is still an informal word for coffee in American ______. (ONE WORD)", a: ['english'], why: "Paragraf 2: 'an informal word for coffee in American English'." },
+          { q: 'Robusta grows well at lower ______. (ONE WORD)', a: ['altitudes', 'altitude'], why: "Paragraf 3: 'a hardy variety that grows well at lower altitudes'." },
+        ],
+      },
+      {
+        title: 'Bacteria That Fight Back',
+        text: [
+          'When Alexander Fleming noticed in 1928 that a mould had killed the bacteria growing in one of his dishes, he could not have predicted how much medicine would change. Penicillin, the substance produced by the mould, became widely available in the 1940s and saved millions of lives. Infections that had once been deadly, such as pneumonia, could suddenly be cured in days.',
+          'Yet Fleming himself warned of a problem. Bacteria reproduce very quickly, and a few may survive a dose of antibiotics because of small genetic differences. These survivors pass on their resistance, so a treatment that once worked can gradually become useless. The process speeds up when patients stop taking antibiotics too early, or when the drugs are used for viral infections such as colds, against which they have no effect.',
+          'Large amounts of antibiotics are also given to farm animals, often to make them grow faster rather than to treat disease, and many scientists believe this practice should be strictly limited. At the same time, very few new antibiotics have been developed in recent decades, partly because they earn drug companies less money than medicines that patients take for many years. Without new drugs and more careful use of existing ones, experts fear that routine operations could once again become risky.',
+        ],
+        qs: [
+          { q: 'Penicillin is a substance produced by a mould.', o: TFNG, a: 0, why: "Paragraf 1: 'Penicillin, the substance produced by the mould'." },
+          { q: 'Fleming did not expect any problems with antibiotics.', o: TFNG, a: 1, why: "Paragraf 2: 'Fleming himself warned of a problem'." },
+          { q: 'Antibiotics can cure colds.', o: TFNG, a: 1, why: "Paragraf 2: pilek itu infeksi virus, dan antibiotik 'have no effect' terhadapnya." },
+          { q: 'Antibiotics are sometimes given to farm animals to help them grow faster.', o: TFNG, a: 0, why: "Paragraf 3: 'often to make them grow faster rather than to treat disease'." },
+          { q: 'Pneumonia is now the most common bacterial infection.', o: TFNG, a: 2, why: 'Pneumonia cuma disebut sebagai contoh infeksi yang dulu mematikan; seberapa sering terjadi tidak dibahas.' },
+          { q: 'Why have few new antibiotics been developed?', o: ['They are too difficult to test.', 'Governments have banned new research.', 'They earn less money than long-term medicines.', 'Bacteria no longer change.'], a: 2, why: "Paragraf 3: 'they earn drug companies less money than medicines that patients take for many years'." },
+          { q: 'Some bacteria survive antibiotics because of small ______ differences. (ONE WORD)', a: ['genetic'], why: "Paragraf 2: 'because of small genetic differences'." },
+          { q: 'Without new drugs, routine ______ could become risky again. (ONE WORD)', a: ['operations', 'operation'], why: "Paragraf 3: 'routine operations could once again become risky'." },
+        ],
+      },
+      {
+        title: 'Hands That Speak',
+        text: [
+          'Many hearing people assume that there is a single sign language used by deaf people all over the world. In fact, there are hundreds of different sign languages, and they have developed in much the same way as spoken languages: naturally, within communities of people who need to communicate. Each has its own vocabulary and grammar, and a signer from one country may not understand a signer from another.',
+          'Sign languages also do not simply follow the spoken language of the country where they are used. American Sign Language, for example, is more closely related to French Sign Language than to British Sign Language, because a French teacher helped to found the first permanent school for deaf children in the United States in 1817. Grammar is expressed not only through the hands but also through facial expressions and the position of the body. Raising the eyebrows, for instance, can turn a statement into a question.',
+          'In Indonesia, many deaf people use BISINDO, a sign language that grew out of everyday communication in deaf communities. For many years, however, schools taught SIBI, a system that follows Indonesian word order and adds signs for prefixes and suffixes. Many deaf Indonesians find SIBI slow and unnatural, and campaigners have called for BISINDO to be used more widely in education and on television.',
+        ],
+        qs: [
+          { q: 'Deaf people around the world all use the same sign language.', o: TFNG, a: 1, why: "Paragraf 1: 'there are hundreds of different sign languages'." },
+          { q: 'Sign languages developed naturally within communities.', o: TFNG, a: 0, why: "Paragraf 1: 'naturally, within communities of people who need to communicate'." },
+          { q: 'American Sign Language is closely based on British Sign Language.', o: TFNG, a: 1, why: "Paragraf 2: ASL 'more closely related to French Sign Language than to British Sign Language'." },
+          { q: 'Facial expressions can change the meaning of a sentence in sign language.', o: TFNG, a: 0, why: "Paragraf 2: mengangkat alis 'can turn a statement into a question'." },
+          { q: 'SIBI was designed by deaf Indonesians.', o: TFNG, a: 2, why: 'Teks menjelaskan cara kerja SIBI, tapi tidak menyebut siapa yang merancangnya.' },
+          { q: 'Why do many deaf Indonesians dislike SIBI?', o: ['It is only used on television.', 'It is too difficult to learn.', 'It feels slow and unnatural.', 'It has no signs for numbers.'], a: 2, why: "Paragraf 3: 'Many deaf Indonesians find SIBI slow and unnatural'." },
+          { q: 'The first permanent school for deaf children in the US opened in ______. (NUMBER)', a: ['1817'], why: "Paragraf 2: 'the first permanent school for deaf children in the United States in 1817'." },
+          { q: 'Raising the ______ can turn a statement into a question. (ONE WORD)', a: ['eyebrows', 'eyebrow'], why: "Paragraf 2: 'Raising the eyebrows... can turn a statement into a question'." },
+        ],
+      },
+      {
+        title: 'Warning the Coast',
+        text: [
+          'On 26 December 2004, a powerful earthquake off the coast of Sumatra caused a tsunami that killed more than 200,000 people in countries around the Indian Ocean. At the time, there was no warning system in the region, and many coastal communities had no idea that a wave was approaching until it reached the shore.',
+          'In the years that followed, countries around the Indian Ocean built a regional warning network. Seismometers detect large earthquakes within minutes, while sensors on the sea floor and on floating buoys measure changes in sea level. In deep water, a tsunami can travel as fast as a passenger jet, but its height may be less than a metre, so ships far out at sea may not even notice it. The danger grows as the wave reaches shallow water near the coast, where it slows down and rises.',
+          'However, technology alone cannot save every life. In 2018, a tsunami in the Sunda Strait was caused not by an earthquake but by part of the Anak Krakatau volcano collapsing into the sea, and it arrived without an official warning. Experts therefore stress the importance of public education. People living near the coast should know the natural warning signs, such as strong shaking or the sea suddenly moving back from the beach, and should move to high ground immediately rather than wait for an alarm.',
+        ],
+        qs: [
+          { q: 'The 2004 tsunami affected only Indonesia.', o: TFNG, a: 1, why: "Paragraf 1: korbannya ada 'in countries around the Indian Ocean'." },
+          { q: 'In 2004, the region had a warning system, but it failed.', o: TFNG, a: 1, why: "Paragraf 1: 'there was no warning system in the region'. Sistemnya belum ada, bukan gagal." },
+          { q: 'Sensors on floating buoys measure changes in sea level.', o: TFNG, a: 0, why: "Paragraf 2: 'sensors on the sea floor and on floating buoys measure changes in sea level'." },
+          { q: 'In deep water, a tsunami is usually taller than ten metres.', o: TFNG, a: 1, why: "Paragraf 2: di laut dalam tingginya 'may be less than a metre'." },
+          { q: 'The 2018 Sunda Strait tsunami damaged several warning buoys.', o: TFNG, a: 2, why: 'Teks menyebut tsunami 2018 datang tanpa peringatan resmi, tapi tidak membahas kerusakan pelampung.' },
+          { q: 'According to experts, people living near the coast should', o: ['wait for an official alarm', 'stay inside their houses', 'go down to the beach to check the sea', 'move to high ground immediately'], a: 3, why: "Paragraf 3: 'should move to high ground immediately rather than wait for an alarm'." },
+          { q: 'Large earthquakes are detected by ______. (ONE WORD)', a: ['seismometers', 'seismometer'], why: "Paragraf 2: 'Seismometers detect large earthquakes within minutes'." },
+          { q: 'As a tsunami reaches shallow water, it slows down and ______. (ONE WORD)', a: ['rises'], why: "Paragraf 2: 'where it slows down and rises'." },
+        ],
+      },
+      {
+        title: 'Should Homework Be Banned?',
+        instr: 'YES = sesuai pendapat penulis, NO = bertentangan dengan pendapat penulis, NOT GIVEN = penulis tidak membahasnya. Isian: ambil kata dari bacaan.',
+        text: [
+          'Every few years, someone suggests that schools should stop giving homework altogether. I understand the frustration behind this idea. Many children spend hours each evening on worksheets that seem to have little purpose, and tired parents end up arguing with them at the kitchen table. However, I believe that banning homework would be a mistake.',
+          'The problem is not homework itself but badly designed homework. A short task that asks students to practise something they learned that day, or to read a book they have chosen themselves, can be valuable. Long assignments that simply repeat classroom exercises, on the other hand, mostly teach children to dislike learning. In my view, primary school pupils should rarely have more than twenty minutes of homework a night.',
+          'Some argue that homework is unfair because not every child has a quiet place to study at home. This is a serious point, but the solution is to provide study spaces in schools and libraries, not to remove homework for everyone. Teachers, too, need support: marking takes time, and few teachers have been trained in how to set effective homework.',
+        ],
+        qs: [
+          { q: 'The writer understands why some people want to ban homework.', o: YNNG, a: 0, why: "Paragraf 1: 'I understand the frustration behind this idea.'" },
+          { q: 'The writer thinks homework should be banned.', o: YNNG, a: 1, why: "Paragraf 1: 'I believe that banning homework would be a mistake.'" },
+          { q: 'Reading a book the student has chosen can be useful homework.', o: YNNG, a: 0, why: "Paragraf 2: 'to read a book they have chosen themselves, can be valuable'." },
+          { q: 'Primary school pupils should usually do at least an hour of homework a night.', o: YNNG, a: 1, why: "Paragraf 2: 'should rarely have more than twenty minutes of homework a night'." },
+          { q: 'Homework improves exam results in secondary school.', o: YNNG, a: 2, why: 'Penulis sama sekali tidak membahas nilai ujian atau sekolah menengah.' },
+          { q: 'What does the writer suggest for children without a quiet place to study at home?', o: ['They should not be given homework.', 'Schools and libraries should provide study spaces.', 'Parents should build a study room.', 'Teachers should visit their homes.'], a: 1, why: "Paragraf 3: 'the solution is to provide study spaces in schools and libraries'." },
+          { q: 'Long assignments that repeat classroom exercises teach children to ______ learning. (ONE WORD)', a: ['dislike'], why: "Paragraf 2: 'mostly teach children to dislike learning'." },
+          { q: 'Few teachers have been ______ in how to set effective homework. (ONE WORD)', a: ['trained'], why: "Paragraf 3: 'few teachers have been trained in how to set effective homework'." },
         ],
       },
     ],

@@ -43,7 +43,11 @@ sets.forEach((s) => s.qs.forEach((q) => {
   else ok(Array.isArray(q.a) && q.a.length && C.textCorrect(q, ` ${q.a[0].toUpperCase()} `), `isian rusak: ${q.q}`);
 }));
 IELTS.listening.forEach((s) => ok(s.lines.length && s.lines.every(([w, t]) => (w === 'M' || w === 'W') && t), `rekaman rusak: ${s.title}`));
-ok(IELTS.listening.length >= 2 && IELTS.reading.length >= 1, 'bank mock kurang buat 2 listening + 1 reading');
+[1, 2, 3, 4].forEach((p) => ok(IELTS.listening.filter((s) => s.part === p).length >= 2, `Listening Part ${p} kurang dari 2 rekaman`));
+ok(IELTS.listening.every((s) => [1, 2, 3, 4].includes(s.part)) && IELTS.reading.length >= 2, 'bank mock kurang (Part 1–4 + 2 bacaan)');
+// Jawaban isian harus kedengeran di rekaman / ada di bacaan, biar nggak ada kunci yang salah ketik.
+const said = (s) => ` ${C.norm(s.lines ? s.lines.map((l) => l[1]).join(' ') : s.text.join(' '))} `;
+sets.forEach((s) => s.qs.filter((q) => !q.o).forEach((q) => ok(q.a.some((a) => said(s).includes(` ${C.norm(a)} `)), `kunci isian nggak ada di teks: ${q.q}`)));
 ok(C.textCorrect({ a: ['7', 'seven', '7.00', '7:00'] }, '7:00') && C.textCorrect({ a: ['30', 'thirty'] }, '$30'), 'variasi isian diterima');
 ok(C.isCorrect({ o: ['a', 'b'], a: 1 }, 1) && !C.isCorrect({ o: ['a', 'b'], a: 1 }, null) && !C.isCorrect({ a: ['x'] }, null), 'jawaban kosong salah');
 

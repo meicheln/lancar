@@ -339,8 +339,8 @@
         <div class="bands">${bandCell(b.L, 'Listening')}${bandCell(b.R, 'Reading')}${bandCell(b.W, 'Writing')}${bandCell(b.S, 'Speaking')}${bandCell(b.O, 'Overall', 'overall')}</div>
         <p class="fine">Dari latihan terakhir tiap bagian. Perkiraan kasar dari soal-soal pendek, bukan skor resmi. Overall muncul setelah keempat bagian punya nilai (Writing &amp; Speaking dinilai lewat feedback AI).</p></section>
       <section class="card">
-        <h2>Mock mini</h2>
-        <p>Listening 2 rekaman + Reading 1 bacaan. 18 soal, 20 menit, pembahasan di akhir.</p>
+        <h2>Mock</h2>
+        <p>Listening Part 1–4 + Reading 2 bacaan. Sekitar 37 soal, 40 menit, pembahasan di akhir.</p>
         <button class="btn primary" data-act="mock" ${HAS_TTS ? '' : 'disabled'}>Mulai mock</button></section>
       <div class="grid2">
         <button class="tile" data-act="prac" data-kind="L" ${HAS_TTS ? '' : 'disabled'}><b>Listening</b><small>1 rekaman, langsung dibahas</small></button>
@@ -530,9 +530,13 @@
     stopAll();
     grp = { mode, groups, gi: 0, results: [], checked: false };
     renderGroup();
-    if (mode === 'mock') { grp.endAt = Date.now() + 20 * 60e3; timer = setInterval(tickMock, 1000); tickMock(); }
+    if (mode === 'mock') { grp.endAt = Date.now() + 40 * 60e3; timer = setInterval(tickMock, 1000); tickMock(); }
   }
-  const startMock = () => startGroups('mock', [...C.pick(IELTS.listening, 2).map((set) => ({ kind: 'L', set })), { kind: 'R', set: C.pick(IELTS.reading, 1)[0] }]);
+  // Susunan kayak tes asli: Listening Part 1–4 berurutan, lalu Reading.
+  const startMock = () => startGroups('mock', [
+    ...[1, 2, 3, 4].map((p) => ({ kind: 'L', set: C.pick(IELTS.listening.filter((s) => s.part === p), 1)[0] })),
+    ...C.pick(IELTS.reading, 2).map((set) => ({ kind: 'R', set })),
+  ]);
   const startPractice = (kind) => startGroups('practice', [{ kind, set: C.pick(kind === 'L' ? IELTS.listening : IELTS.reading, 1)[0] }]);
   const transcript = (lines) => lines.map(([w, t]) => `<p><b>${w === 'M' ? 'Pria' : 'Wanita'}:</b> <span lang="en">${esc(t)}</span></p>`).join('');
   const optText = (q, k) => `${letter(k)}. ${q.o[k]}`;
