@@ -17,11 +17,21 @@
     xp: 0, streak: 0, lastDay: null, daily: {}, done: {}, mistakes: [], goal: 30, ielts: [], key: '', draft: '', wPrompt: null,
     level: 'intermediate', autoTalk: true, engine: 'local', localModel: 'Qwen3.5-2B-q4f16_1-MLC', ollamaModel: 'qwen3.5:4b', memory: { name: '', facts: [], weak: [] },
   });
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* private mode: jalan tanpa simpan */ }
-  let st = Object.assign(fresh(), saved);
-  if (!saved.engine) st.engine = saved.key ? 'gemini' : 'local'; // pengguna lama yang udah isi key Gemini tetap pakai Gemini
+  const load = () => {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* private mode: jalan tanpa simpan */ }
+    const s = Object.assign(fresh(), saved);
+    if (!saved.engine) s.engine = saved.key ? 'gemini' : 'local'; // pengguna lama yang udah isi key Gemini tetap pakai Gemini
+    return s;
+  };
+  let st = load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* idem */ } };
+  // Tab lain nyimpen: ambil data terbaru, biar simpanan tab ini nggak nimpa progres dari tab itu.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY && e.key !== null) return;
+    st = load();
+    if (!run && !grp && !ui.talk && $app.querySelector('.home')) { const y = scrollY; home(); scrollTo(0, y); }
+  });
 
   const ui = { tab: 'learn', scroll: true };
   let run = null; // sesi pelajaran / ulang
