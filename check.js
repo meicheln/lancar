@@ -61,6 +61,31 @@ C.addXp(st, 5, '2026-12-05'); ok(st.streak === 1, 'streak mulai ulang');
 C.addXp(st, 1, '2027-01-02'); ok(!st.daily['2026-12-01'], 'catatan harian lama dipangkas');
 const y = {}; C.addXp(y, 1, '2026-12-31'); C.addXp(y, 1, '2027-01-01'); ok(y.streak === 2, 'streak lintas tahun');
 
+// ---------- penjaga streak & misi harian ----------
+const fz = { freeze: 1 }; C.addXp(fz, 5, '2026-12-01'); C.addXp(fz, 5, '2026-12-02');
+ok(C.streakNow(fz, '2026-12-04') === 2 && C.streakNow(fz, '2026-12-05') === 0, 'penjaga streak nutup sehari bolong, nggak dua');
+C.addXp(fz, 5, '2026-12-04'); ok(fz.streak === 3 && fz.freeze === 0 && fz.frozeUsed === 1, 'penjaga kepakai, streak lanjut');
+C.addXp(fz, 5, '2026-12-06'); ok(fz.streak === 1, 'bolong tanpa penjaga: streak mulai ulang');
+const f2 = { freeze: 2, streak: 5, lastDay: '2026-12-01' }; C.addXp(f2, 5, '2026-12-04'); ok(f2.streak === 6 && f2.freeze === 0, 'dua hari bolong makan dua penjaga');
+const days = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'];
+days.forEach((d) => {
+  const qs = C.questsFor(d, 30);
+  ok(qs.length === 3 && qs[0].k === 'xp' && qs[0].need === 30 && new Set(qs.map((q) => q.k)).size === 3, `misi ${d} harus 3 & beda`);
+  ok(JSON.stringify(qs) === JSON.stringify(C.questsFor(d, 30)), 'misi sama sepanjang hari');
+});
+ok(new Set(days.map((d) => C.questsFor(d, 30).map((q) => q.k).join())).size > 1, 'misi ganti-ganti tiap hari');
+const qd = '2026-12-01', qs1 = C.questsFor(qd, 20), qst = { goal: 20 };
+let paid = 0;
+qs1.slice(1).forEach((q) => { for (let i = 0; i < q.need; i++) paid += C.questBump(qst, qd, q.k, q.k === 'combo' ? i + 1 : 1); });
+ok(paid === 0 && qst.freeze === undefined, 'misi belum beres sebelum XP cukup');
+C.addXp(qst, 20, qd); paid += C.questBump(qst, qd);
+ok(paid === 1 && qst.freeze === 1, 'misi beres semua: dapat 1 penjaga streak');
+ok(!C.questBump(qst, qd, 'lesson') && qst.freeze === 1, 'hadiah misi cuma sekali sehari');
+ok(C.questProg(qst, '2026-12-02', qs1[1]) === 0, 'kemajuan misi mulai dari nol besok');
+const cb = { goal: 30 }; C.questBump(cb, qd, 'combo', 5); C.questBump(cb, qd, 'combo', 2); ok(cb.quest.p.combo === 5, 'combo dihitung yang paling panjang');
+const mx = { goal: 1, freeze: C.FREEZE_MAX }; C.addXp(mx, 1, qd);
+C.questsFor(qd, 1).slice(1).forEach((q) => C.questBump(mx, qd, q.k, q.need)); ok(mx.freeze === C.FREEZE_MAX, 'penjaga streak maksimal 2');
+
 // ---------- band ----------
 ok(C.bandFromRaw(10, 10, C.L_TABLE) === 9 && C.bandFromRaw(0, 10, C.L_TABLE) === 0, 'band ujung');
 ok(C.bandFromRaw(30, 40, C.L_TABLE) === 7 && C.bandFromRaw(23, 40, C.L_TABLE) === 6 && C.bandFromRaw(33, 40, C.R_TABLE) === 7.5, 'band sesuai tabel');

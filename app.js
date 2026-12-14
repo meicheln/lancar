@@ -15,7 +15,7 @@
   // ---------- data tersimpan ----------
   const fresh = () => ({
     xp: 0, streak: 0, lastDay: null, daily: {}, done: {}, mistakes: [], goal: 30, ielts: [], key: '', draft: '', wPrompt: null,
-    level: 'intermediate', autoTalk: true, engine: 'local', localModel: 'Qwen3.5-2B-q4f16_1-MLC', ollamaModel: 'qwen3.5:4b', memory: { name: '', facts: [], weak: [] },
+    level: 'intermediate', autoTalk: true, sfx: true, engine: 'local', localModel: 'Qwen3.5-2B-q4f16_1-MLC', ollamaModel: 'qwen3.5:4b', memory: { name: '', facts: [], weak: [] },
   });
   const load = () => {
     let saved = {};
@@ -252,6 +252,35 @@
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 2600);
   }
+  // Efek suara benar/salah/selesai, dibangkitin langsung (tanpa file audio).
+  let actx = null;
+  const SFX = { ok: [660, 880], bad: [233, 196], done: [523, 659, 784, 1047] };
+  function sfx(kind) {
+    if (!st.sfx || !window.AudioContext) return;
+    try {
+      actx = actx || new AudioContext();
+      SFX[kind].forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * 0.09;
+        o.type = kind === 'bad' ? 'square' : 'triangle';
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(kind === 'bad' ? 0.05 : 0.16, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+        o.connect(g).connect(actx.destination);
+        o.start(t); o.stop(t + 0.2);
+      });
+    } catch { /* tanpa suara */ }
+  }
+  // Kemajuan misi harian (k kosong = cuma cek), kasih tahu pas misi hari ini baru beres semua.
+  function quest(k, n) {
+    if (C.questBump(st, C.dayStr(), k, n)) toast(`Misi hari ini beres! Penjaga streak: ${st.freeze}/${C.FREEZE_MAX}.`);
+    save();
+  }
+  function gain(xp, k) {
+    C.addXp(st, xp, C.dayStr());
+    if (st.frozeUsed) { toast(`Kemarin bolong, ${st.frozeUsed} penjaga streak kepakai. Streak aman.`); delete st.frozeUsed; }
+    quest(k);
+  }
   const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const letter = (k) => String.fromCharCode(65 + k);
 
@@ -286,10 +315,29 @@
     } else window.scrollTo(0, 0);
     ui.scroll = false;
   }
+  function questCard() {
+    const day = C.dayStr();
+    const rows = C.questsFor(day, st.goal).map((q) => {
+      const p = C.questProg(st, day, q);
+      return `<li class="${p >= q.need ? 'ok' : ''}"><div><span>${esc(q.text)}</span><small>${p}/${q.need}</small></div>
+        <div class="qbar" role="progressbar" aria-label="${esc(q.text)}" aria-valuemin="0" aria-valuemax="${q.need}" aria-valuenow="${p}"><i style="width:${(p / q.need) * 100}%"></i></div></li>`;
+    }).join('');
+    const week = [...Array(7)].map((_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - 6 + i);
+      const k = C.dayStr(d);
+      return `<span class="${st.daily[k] ? 'on' : ''} ${i === 6 ? 'today' : ''}" title="${k}${st.daily[k] ? `: ${st.daily[k]} XP` : ''}">${'MSSRKJS'[d.getDay()]}</span>`;
+    }).join('');
+    return `<section class="card quests">
+      <div class="q-head"><h2>Misi hari ini</h2><small title="Penjaga streak nutup satu hari bolong biar streak nggak putus">${I.flame} Penjaga streak ${st.freeze || 0}/${C.FREEZE_MAX}</small></div>
+      <ul>${rows}</ul>
+      <p class="fine">Beres semua dapat 1 penjaga streak: kalau suatu hari bolong, streak-mu tetap aman.</p>
+      <div class="week" aria-label="Hari belajar seminggu terakhir">${week}</div></section>`;
+  }
   function learnTab() {
     const firstOpen = LESSONS.findIndex((x) => !st.done[x.id]);
     let k = 0;
-    return UNITS.map((u, uIdx) => {
+    return questCard() + UNITS.map((u, uIdx) => {
       const nodes = u.lessons.map((l) => {
         const idx = k++;
         const done = !!st.done[LESSONS[idx].id];
@@ -436,8 +484,11 @@
   function settle(ok) {
     const it = run.cur;
     ui.answered = true;
+    run.combo = ok ? (run.combo || 0) + 1 : 0;
+    sfx(ok ? 'ok' : 'bad');
     if (ok) {
       run.done++;
+      quest('combo', run.combo);
       if (run.mode === 'review' && it.ref) { st.mistakes = st.mistakes.filter((k) => k !== C.refKey(it.ref)); save(); }
     } else {
       run.wrong++;
@@ -458,7 +509,7 @@
     if (bar) bar.style.width = `${(run.done / run.total) * 100}%`;
     const foot = $app.querySelector('#foot');
     foot.className = `foot ${ok ? 'ok' : 'bad'}`;
-    foot.innerHTML = `<div class="fb" role="status"><b>${ok ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : 'Belum tepat'}</b>
+    foot.innerHTML = `<div class="fb" role="status"><b>${ok ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : 'Belum tepat'}</b>${ok && run.combo >= 3 ? `<span class="combo">${I.flame}${run.combo} benar beruntun</span>` : ''}
         ${!ok && it.answer ? `<p>Jawaban benar: <span lang="en">${esc(it.answer)}</span></p>` : ''}
         ${it.reveal ? `<p>Artinya: ${esc(it.reveal)}</p>` : ''}
         ${it.why ? `<p class="why">${esc(it.why)}</p>` : ''}</div>
@@ -475,6 +526,8 @@
       else {
         m.bad = { en: m.en, id: m.id };
         run.wrong++;
+        run.combo = 0;
+        sfx('bad');
         run.missed.add(run.cur);
         setTimeout(() => { if (run && ui.match === m && m.bad) { m.bad = null; renderItem(); } }, 500);
       }
@@ -505,11 +558,12 @@
     const xp = run.mode === 'lesson' ? 10 + (run.wrong === 0 ? 5 : 0) : 10;
     const day = C.dayStr();
     const before = st.daily[day] || 0;
-    C.addXp(st, xp, day);
-    if (run.mode === 'lesson') st.done[run.lessonId] = true;
-    save();
-    const acc = Math.round(((run.total - run.missed.size) / run.total) * 100);
     const perfect = run.mode === 'lesson' && run.wrong === 0;
+    if (run.mode === 'lesson') st.done[run.lessonId] = true;
+    if (perfect) quest('perfect');
+    gain(xp, run.mode === 'lesson' ? 'lesson' : null);
+    sfx('done');
+    const acc = Math.round(((run.total - run.missed.size) / run.total) * 100);
     $app.innerHTML = `<div class="screen done">
       <div class="done-mark">${I.check}</div>
       <h1>${run.mode === 'lesson' ? 'Pelajaran selesai!' : 'Latihan selesai!'}</h1>
@@ -619,7 +673,7 @@
     if (sum.L[1]) entry.L = C.bandFromRaw(sum.L[0], sum.L[1], C.L_TABLE);
     if (sum.R[1]) entry.R = C.bandFromRaw(sum.R[0], sum.R[1], C.R_TABLE);
     st.ielts = [...st.ielts, entry].slice(-60);
-    C.addXp(st, grp.mode === 'mock' ? 20 : 10, C.dayStr());
+    gain(grp.mode === 'mock' ? 20 : 10, 'ielts');
     save();
     const cell = (k, label) => (sum[k][1] ? bandCell(entry[k], `${label} · ${sum[k][0]}/${sum[k][1]} benar`) : '');
     const review = grp.mode !== 'mock' ? '' : grp.results.map(({ g, ans }) => `<h3 class="set-title">${g.kind === 'L' ? 'Listening' : 'Reading'}: ${esc(g.set.title)}</h3>
@@ -870,7 +924,7 @@
     const box = $app.querySelector('#wfb');
     box.innerHTML = basicFeedback(C.analyzeWriting(text), 'writing') + aiSlot();
     box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    C.addXp(st, 10, C.dayStr());
+    gain(10, 'ielts');
     save();
     if (aiReady()) runAi('writing', IELTS.writing[st.wPrompt], text, ['TR', 'CC', 'LR', 'GRA'], 'W');
   }
@@ -956,7 +1010,7 @@
     stopAll();
     const sp = ui.sp;
     if (!sp.answers.some((a) => a.text)) { toast('Belum ada jawaban yang terekam.'); return home('ielts'); }
-    C.addXp(st, 10, C.dayStr());
+    gain(10, 'ielts');
     save();
     const test = sp.answers.map((x, i) => `Q${i + 1} (Part ${x.part}): ${x.q}\nA: ${x.text || '(no answer)'}`).join('\n\n');
     $app.innerHTML = `<div class="screen result">
@@ -1633,7 +1687,7 @@
     if (!mine.length) return home('talk');
     const eng = mine.filter((m) => langOf(m) === 'en'); // tempo, band dan XP cuma dari kalimat bahasa Inggris
     const earned = t.mode === 'guided' ? (t.ended ? 10 : 0) : eng.length >= 3 ? 10 : 0;
-    if (earned) C.addXp(st, earned, C.dayStr());
+    if (earned) gain(earned);
     const n = t.sc.script ? t.sc.script.length : 0;
     const stats = C.speechStats(t.turns.filter((x) => langOf(x) === 'en'));
     const mins = Math.max(1, Math.round((Date.now() - t.started) / 60000));
@@ -1733,7 +1787,7 @@
           <p>Dipakai buat ngobrol sama Nara, roleplay AI, dan feedback Writing/Speaking.</p>
           <div class="seg">${engineChips}</div>
           ${{ local: localCard, ollama: ollamaCard, gemini: geminiCard }[st.engine]}</section>
-        <section class="card"><h2>Suara</h2><p class="fine">${kokoro ? `Suara natural aktif: Kokoro jalan di laptop ini, temponya ikut suasana kalimat.${stt ? ' Pas ngobrol, mic juga nebak sendiri kamu ngomong bahasa Inggris atau Indonesia.' : ''}` :'Lagi pakai suara bawaan browser. Buat suara yang lebih hidup di laptop, jalankan <b>voice/suara-nara.cmd</b> dari folder Lancar.'}</p></section>
+        <section class="card"><h2>Suara</h2><label class="auto"><input type="checkbox" id="sfx" ${st.sfx ? 'checked' : ''}> Efek suara pas jawaban benar, salah, dan pelajaran selesai</label><p class="fine">${kokoro ? `Suara natural aktif: Kokoro jalan di laptop ini, temponya ikut suasana kalimat.${stt ? ' Pas ngobrol, mic juga nebak sendiri kamu ngomong bahasa Inggris atau Indonesia.' : ''}` :'Lagi pakai suara bawaan browser. Buat suara yang lebih hidup di laptop, jalankan <b>voice/suara-nara.cmd</b> dari folder Lancar.'}</p></section>
         <section class="card"><h2>Yang diingat Nara</h2>${memList}<p class="fine">Tersimpan di browser ini saja.</p></section>
         ${matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '' : `<section class="card"><h2>Pasang di HP</h2>
           <p class="fine">Lancar bisa dipasang kayak aplikasi: ada ikon di layar utama dan tampil layar penuh. Pelajaran, Ulang, dan latihan Reading tetap bisa dibuka tanpa internet; Nara dan feedback AI tetap butuh internet (atau Ollama di laptop).</p>
@@ -1903,6 +1957,7 @@
   });
   $app.addEventListener('change', (e) => {
     if (e.target.id === 'auto-talk') { st.autoTalk = e.target.checked; save(); }
+    if (e.target.id === 'sfx') { st.sfx = e.target.checked; save(); sfx('ok'); }
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'talk-in') { e.preventDefault(); ACT['talk-send'](); return; }

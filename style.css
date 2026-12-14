@@ -504,3 +504,21 @@ textarea:focus { outline: none; border-color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* misi harian, penjaga streak, combo */
+.quests .q-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.quests .q-head small { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.quests .q-head svg { width: 15px; height: 15px; color: #4aa3df; }
+.quests ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 12px; }
+.quests li > div:first-child { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 15px; }
+.quests li small { color: var(--muted); font-weight: 600; }
+.quests li.ok span { color: var(--muted); text-decoration: line-through; }
+.qbar { height: 8px; margin-top: 6px; background: var(--line); border-radius: 8px; overflow: hidden; }
+.qbar i { display: block; height: 100%; background: var(--accent); border-radius: 8px; transition: width .4s; }
+.quests li.ok .qbar i { background: var(--ok); }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; text-align: center; }
+.week span { padding: 6px 0; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 12px; font-weight: 700; }
+.week span.on { background: var(--accent); color: #fff; }
+.week span.today { outline: 2px solid var(--ink); outline-offset: -2px; }
+.combo { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; color: var(--accent); font-weight: 700; font-size: 14px; vertical-align: middle; }
+.combo svg { width: 15px; height: 15px; }

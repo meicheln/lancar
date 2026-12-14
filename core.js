@@ -45,12 +45,40 @@ var Core = (function () {
     st.daily[day] = (st.daily[day] || 0) + n;
     for (const k of Object.keys(st.daily)) if (dayDiff(k, day) > 30) delete st.daily[k];
     if (st.lastDay !== day) {
-      st.streak = st.lastDay && dayDiff(st.lastDay, day) === 1 ? (st.streak || 0) + 1 : 1;
+      const gap = st.lastDay ? dayDiff(st.lastDay, day) - 1 : -1; // hari bolong sejak terakhir belajar
+      const kept = gap >= 0 && gap <= (st.freeze || 0); // tiap hari bolong ditutup satu penjaga streak
+      if (kept && gap > 0) { st.freeze -= gap; st.frozeUsed = gap; }
+      st.streak = kept ? (st.streak || 0) + 1 : 1;
       st.lastDay = day;
     }
     return st;
   }
-  const streakNow = (st, day) => (st.lastDay && dayDiff(st.lastDay, day) <= 1 ? st.streak || 0 : 0);
+  const streakNow = (st, day) => (st.lastDay && dayDiff(st.lastDay, day) - 1 <= (st.freeze || 0) ? st.streak || 0 : 0);
+
+  // ---------- misi harian: 3 misi per hari, beres semua dapat 1 penjaga streak (maks 2) ----------
+  const FREEZE_MAX = 2;
+  const QUEST_POOL = [
+    { k: 'lesson', need: 2, text: 'Selesaikan 2 pelajaran' },
+    { k: 'perfect', need: 1, text: 'Selesaikan 1 pelajaran tanpa salah' },
+    { k: 'combo', need: 8, text: 'Jawab benar 8 kali beruntun' },
+    { k: 'ielts', need: 1, text: 'Kerjakan 1 latihan IELTS' },
+  ];
+  const PAIRS = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
+  function questsFor(day, goal) {
+    const h = [...day].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7); // sama seharian, ganti tiap hari
+    return [{ k: 'xp', need: goal, text: `Kumpulkan ${goal} XP` }, ...PAIRS[h % PAIRS.length].map((i) => QUEST_POOL[i])];
+  }
+  const questProg = (st, day, q) => Math.min(q.need, q.k === 'xp' ? (st.daily && st.daily[day]) || 0
+    : st.quest && st.quest.day === day ? st.quest.p[q.k] || 0 : 0);
+  // Catat kemajuan misi (k kosong = cuma cek). Balik true sekali, pas misi hari itu baru beres semua.
+  function questBump(st, day, k, n = 1) {
+    if (!st.quest || st.quest.day !== day) st.quest = { day, p: {}, paid: false };
+    if (k) st.quest.p[k] = k === 'combo' ? Math.max(st.quest.p[k] || 0, n) : (st.quest.p[k] || 0) + n;
+    if (st.quest.paid || !questsFor(day, st.goal || 30).every((q) => questProg(st, day, q) >= q.need)) return false;
+    st.quest.paid = true;
+    st.freeze = Math.min(FREEZE_MAX, (st.freeze || 0) + 1);
+    return true;
+  }
 
   // ---------- soal pelajaran ----------
   function sentenceItem(lesson, i, kind, rnd = Math.random, ref = null) {
@@ -482,7 +510,7 @@ Reply with JSON only: {"name":"","facts":[""]}`;
     BUDDY, memoryText, buddyOpener, MEMORY_SYSTEM, parseMemory, mergeMemory, speechStats, speechTips,
     liveSystem, pcmToB64, b64ToPcm, GRAMMAR_SYSTEM, grammarMessages, parseGrammar, gradeGrammar, indoWords, isIndo, replyLang, langHint, tidyReply, voiceParts,
     LEVELS, chatSystem, translateMessages, suggestMessages, parseField, parseChat, GUIDED_PASS, bestMatch,
-    shuffle, pick, esc, norm, words, speechMatch, dayStr, dayDiff, addXp, streakNow,
+    shuffle, pick, esc, norm, words, speechMatch, dayStr, dayDiff, addXp, streakNow, questsFor, questProg, questBump, FREEZE_MAX,
     sentenceItem, fillItem, buildLesson, itemFromRef, refKey, tilesCorrect,
     L_TABLE, R_TABLE, bandFromRaw, overallBand, textCorrect, isCorrect, countWords,
     analyzeWriting, analyzeSpeaking, feedbackPrompt, parseFeedback,
