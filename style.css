@@ -522,3 +522,23 @@ textarea:focus { outline: none; border-color: var(--ink); }
 .week span.today { outline: 2px solid var(--ink); outline-offset: -2px; }
 .combo { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; color: var(--accent); font-weight: 700; font-size: 14px; vertical-align: middle; }
 .combo svg { width: 15px; height: 15px; }
+
+/* cerita */
+.node.story { border-radius: 22px; }
+.node.story.open { border-color: var(--accent); color: var(--accent); }
+.feed { display: flex; flex-direction: column; gap: 16px; }
+.s-line { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 8px; max-width: 92%; }
+.s-line small { grid-column: 1 / -1; margin-bottom: 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.s-line.M { align-self: flex-end; justify-content: end; }
+.s-line.M small { text-align: right; order: -2; }
+.s-line.M .s-say { order: -1; }
+.s-line .bubble { max-width: none; }
+.s-line.N .bubble { padding: 0; border: 0; background: none; font-weight: 600; }
+.s-line.M .tr { color: inherit; opacity: .75; }
+.s-txt { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; }
+.s-say { width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: none; color: var(--accent); }
+.s-say svg { width: 20px; height: 20px; }
+.s-q { display: grid; gap: 12px; padding: 16px; border: 1.5px solid var(--line); border-radius: var(--radius); }
+.s-q h2 { font-size: 19px; }
+.s-q .fine { margin: 0; }
+.s-q .fine:empty { display: none; }

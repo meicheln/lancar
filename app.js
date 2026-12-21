@@ -1,7 +1,7 @@
 /* Lancar: UI. content.js dan core.js harus dimuat duluan. */
 (function () {
   const C = Core;
-  const { UNITS, IELTS, TALK } = LANCAR_CONTENT;
+  const { UNITS, STORIES, IELTS, TALK } = LANCAR_CONTENT;
   const esc = C.esc;
   const KEY = 'lancar.v1';
   const GEMINI_MODEL = 'gemini-3.5-flash-lite'; // 2.5-flash ditutup buat akun baru (404). Lite nggak "mikir" secara bawaan, jadi cepat; thinkingBudget ditolak (400).
@@ -48,6 +48,7 @@
     speaker: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
     mic: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
     learn: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="5" r="2.2"/><circle cx="18" cy="12" r="2.2"/><circle cx="6" cy="19" r="2.2"/><path d="M8.2 5.5c5.8.4 7.8 2 7.8 4.3M16 14.2c0 2.3-2 3.9-7.8 4.3"/></svg>',
+    book: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"/></svg>',
     review: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg>',
     target: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>',
     chat: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5" stroke-linecap="round"/></svg>',
@@ -349,12 +350,21 @@
           <span class="node-title">${esc(l.title)}</span></div>`;
       }).join('');
       const doneN = u.lessons.filter((_, li) => st.done[`${uIdx}.${li}`]).length;
+      const story = STORIES.find((s) => s.after === uIdx + 1);
       return `<section class="unit">
         <div class="unit-head"><div><small>Unit ${uIdx + 1} · ${doneN}/${u.lessons.length} selesai</small><h2>${esc(u.title)}</h2></div>
           <button class="chip" data-act="note" aria-expanded="false">Catatan</button></div>
         <div class="note" hidden>${u.note}</div>
-        <div class="path">${nodes}</div></section>`;
+        <div class="path">${nodes}${story ? storyNode(story) : ''}</div></section>`;
     }).join('');
+  }
+  const storyOpen = (s) => UNITS[s.after - 1].lessons.every((_, li) => st.done[`${s.after - 1}.${li}`]);
+  function storyNode(s) {
+    const done = !!st.done[`s${s.after}`];
+    const open = done || storyOpen(s);
+    return `<div class="step" style="--x:0px">
+      <button class="node story ${done ? 'done' : open ? 'open' : 'locked'}" data-act="story" data-k="${STORIES.indexOf(s)}" aria-label="Cerita: ${esc(s.title)}${done ? ', selesai' : open ? '' : ', terkunci'}">${open ? I.book : I.lock}</button>
+      <span class="node-title">Cerita: ${esc(s.title)}</span></div>`;
   }
   function reviewTab() {
     const n = st.mistakes.length;
@@ -555,18 +565,18 @@
     renderItem();
   }
   function finishRun() {
-    const xp = run.mode === 'lesson' ? 10 + (run.wrong === 0 ? 5 : 0) : 10;
     const day = C.dayStr();
     const before = st.daily[day] || 0;
-    const perfect = run.mode === 'lesson' && run.wrong === 0;
-    if (run.mode === 'lesson') st.done[run.lessonId] = true;
-    if (perfect) quest('perfect');
+    const perfect = !!run.lessonId && run.wrong === 0;
+    const xp = perfect ? 15 : 10;
+    if (run.lessonId) st.done[run.lessonId] = true;
+    if (perfect && run.mode === 'lesson') quest('perfect');
     gain(xp, run.mode === 'lesson' ? 'lesson' : null);
     sfx('done');
     const acc = Math.round(((run.total - run.missed.size) / run.total) * 100);
     $app.innerHTML = `<div class="screen done">
       <div class="done-mark">${I.check}</div>
-      <h1>${run.mode === 'lesson' ? 'Pelajaran selesai!' : 'Latihan selesai!'}</h1>
+      <h1>${{ lesson: 'Pelajaran selesai!', story: 'Cerita selesai!' }[run.mode] || 'Latihan selesai!'}</h1>
       ${before < st.goal && st.daily[day] >= st.goal ? '<p class="goal-hit">Target XP hari ini tercapai.</p>' : ''}
       <div class="done-stats">
         <div><b>+${xp}</b><small>XP</small></div>
@@ -577,6 +587,60 @@
     run = null;
     ui.scroll = true;
     $app.querySelector('#homeBtn').focus();
+  }
+
+  // ---------- cerita ----------
+  // Kalimat muncul satu-satu (diketuk = lihat arti), diselingi soal yang harus dijawab benar dulu biar ceritanya lanjut.
+  const STORY_NEXT = '<button class="btn primary wide" data-act="s-next" id="nextBtn">Lanjut</button>';
+  function startStory(k) {
+    const s = STORIES[k];
+    if (!st.done[`s${s.after}`] && !storyOpen(s) && !confirm(`Cerita ini kebuka sesudah Unit ${s.after} selesai. Tetap baca sekarang?`)) return;
+    stopAll();
+    run = { mode: 'story', lessonId: `s${s.after}`, story: s, pos: -1, total: s.parts.filter((p) => p.q).length, wrong: 0, missed: new Set() };
+    $app.innerHTML = `<div class="screen lesson story">
+      <header class="lbar"><button class="icon-btn" data-act="quit" aria-label="Keluar">${I.x}</button>
+        <div class="prog" role="progressbar" aria-label="Progres" aria-valuemin="0" aria-valuemax="${s.parts.length}" aria-valuenow="0"><i style="width:0%"></i></div><span></span></header>
+      <section class="ex"><h1 class="head">${esc(s.title)}</h1><p class="sub">Ketuk kalimatnya buat lihat arti.</p><div class="feed" aria-live="polite"></div></section>
+      <footer class="foot" id="foot">${STORY_NEXT}</footer></div>`;
+    storyNext();
+  }
+  function storyNext() {
+    const s = run.story;
+    const p = s.parts[++run.pos];
+    if (!p) return finishRun();
+    const bar = $app.querySelector('.prog');
+    bar.setAttribute('aria-valuenow', run.pos + 1);
+    bar.firstElementChild.style.width = `${((run.pos + 1) / s.parts.length) * 100}%`;
+    const feed = $app.querySelector('.feed');
+    if (p.q) {
+      feed.insertAdjacentHTML('beforeend', `<div class="s-q"><h2>${esc(p.q)}</h2>
+        <div class="opts">${C.shuffle(p.o).map((o, k) => `<button class="opt" data-act="s-opt"><kbd>${k + 1}</kbd><span>${esc(o)}</span></button>`).join('')}</div>
+        <p class="fine" role="status"></p></div>`);
+      $app.querySelector('#foot').innerHTML = '';
+    } else {
+      const [who, en, id] = p;
+      feed.insertAdjacentHTML('beforeend', `<div class="s-line ${who}">${who === 'N' ? '' : `<small>${esc(s.cast[who])}</small>`}
+        <div class="bubble ${who === 'M' ? 'me' : 'ai'}"><button class="s-txt" data-act="s-tr" aria-expanded="false" lang="en">${esc(en)}</button><p class="tr" hidden>${esc(id)}</p></div>
+        ${HAS_TTS ? `<button class="s-say" data-act="s-say" data-k="${run.pos}" aria-label="Putar kalimat">${I.speaker}</button>` : ''}</div>`);
+      storySay(run.pos);
+    }
+    storyBottom();
+  }
+  const storySay = (k) => { const [who, en] = run.story.parts[k]; say([[who === 'N' ? '' : who, en, 'en']]); };
+  const storyBottom = () => window.scrollTo({ top: document.body.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  function storyAnswer(el) {
+    const p = run.story.parts[run.pos];
+    const right = el.querySelector('span').textContent === p.o[0];
+    const box = el.closest('.s-q');
+    el.disabled = true;
+    el.classList.add(right ? 'right' : 'wrong');
+    sfx(right ? 'ok' : 'bad');
+    box.querySelector('[role=status]').textContent = right ? p.why : 'Belum tepat, coba pilihan lain.';
+    if (!right) { run.wrong++; run.missed.add(p); return; }
+    box.querySelectorAll('.opt:not(.right)').forEach((x) => x.remove());
+    $app.querySelector('#foot').innerHTML = STORY_NEXT;
+    $app.querySelector('#nextBtn').focus({ preventScroll: true });
+    storyBottom();
   }
 
   // ---------- IELTS listening & reading ----------
@@ -1842,6 +1906,11 @@
     'home-ielts': () => home('ielts'),
     note: (el) => { const n = el.closest('.unit').querySelector('.note'); n.hidden = !n.hidden; el.setAttribute('aria-expanded', String(!n.hidden)); },
     lesson: (el) => startLesson(+el.dataset.k),
+    story: (el) => startStory(+el.dataset.k),
+    's-next': () => storyNext(),
+    's-opt': (el) => storyAnswer(el),
+    's-say': (el) => storySay(+el.dataset.k),
+    's-tr': (el) => { const t = el.nextElementSibling; t.hidden = !t.hidden; el.setAttribute('aria-expanded', String(!t.hidden)); },
     review: () => startReview(),
     quick: () => startQuick(),
     quit: () => { if (confirm('Keluar sekarang? Progres sesi ini nggak disimpan.')) home(grp ? 'ielts' : ui.tab); },
@@ -1965,10 +2034,7 @@
     if (e.key === 'Enter' && !e.target.closest('button')) {
       const b = $app.querySelector('#nextBtn') || $app.querySelector('#checkBtn:not([disabled])');
       if (b) { e.preventDefault(); b.click(); }
-    } else if (/^[1-9]$/.test(e.key) && run.cur.type === 'choice' && !ui.answered && +e.key <= run.cur.options.length) {
-      ui.sel = +e.key - 1;
-      renderItem();
-    }
+    } else if (/^[1-9]$/.test(e.key)) $app.querySelectorAll('.opt:not(.right)')[e.key - 1]?.click();
   });
 
   // Tab yang kebuka berhari-hari tetap jalanin kode lama. Jadi tiap balik ke tab (paling sering 10 menit sekali) file app dicek ke server.

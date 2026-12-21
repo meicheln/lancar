@@ -1,7 +1,7 @@
 // node check.js : cek konten + logika inti. Keluar dengan error kalau ada yang rusak.
 const assert = require('assert');
 const C = require('./core.js');
-const { UNITS, IELTS, TALK } = require('./content.js');
+const { UNITS, STORIES, IELTS, TALK } = require('./content.js');
 
 let n = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
@@ -32,6 +32,14 @@ UNITS.forEach((u, ui) => u.lessons.forEach((l, li) => {
     });
   }
 }));
+// ---------- cerita ----------
+ok(new Set(STORIES.map((x) => x.after)).size === STORIES.length && STORIES.every((x) => UNITS[x.after - 1]), 'cerita harus nempel ke unit yang ada, satu per unit');
+STORIES.forEach((x) => {
+  const qs = x.parts.filter((p) => p.q), lines = x.parts.filter((p) => !p.q);
+  ok(qs.length >= 3 && !x.parts[0].q, `cerita ${x.title}: soal kurang, atau dibuka pakai soal`);
+  lines.forEach(([who, en, id]) => ok((who === 'N' || x.cast[who]) && en && id && !C.isIndo(en), `cerita ${x.title}: kalimat rusak: ${en}`));
+  qs.forEach((p) => ok(p.o.length === 3 && new Set(p.o).size === 3 && p.why, `cerita ${x.title}: soal rusak: ${p.q}`));
+});
 ok(C.tilesCorrect({ answer: 'I visited my grandmother yesterday.', alts: ['Yesterday I visited my grandmother'] }, ['yesterday', 'I', 'visited', 'my', 'grandmother']), 'urutan alternatif diterima');
 ok(!C.tilesCorrect({ answer: 'She drinks tea before class.' }, ['She', 'drinks', 'tea']), 'jawaban sepotong ditolak');
 
