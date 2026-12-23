@@ -95,7 +95,9 @@
     // Dipecah per bahasa (contoh Inggris dalam kutip tetap suara Inggris), lalu per kalimat: Chrome suka motong ucapan panjang,
     // dan Kokoro bisa muter kalimat pertama selagi sisanya dibuat. Emoji dibuang.
     const parts = (typeof lines === 'string' ? [['', lines]] : lines || []).flatMap(([who, text, lang]) => C.voiceParts(text.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, ''), lang)
-      .flatMap(({ text: s, lang }) => s.split(/(?<=[.!?])\s+/).filter((x) => x.trim()).map((p) => [who, p, lang])));
+      .flatMap(({ text: s, lang }) => s.split(/(?<=[.!?])\s+/).filter((x) => x.trim()).map((p) => [who, p, lang])))
+      // Balasan sering dibuka "Got it!" lalu kalimat panjang yang belum jadi. Dua kalimat pertama dipecah per klausa biar diamnya nggak lama.
+      .flatMap(([who, p, lang], i) => (kokoro && lang === 'en' && i < 2 ? C.clauses(p) : [p]).map((c) => [who, c, lang]));
     if (!parts.length) return Promise.resolve(false);
     return speak(parts, rate, my);
   }
@@ -109,7 +111,7 @@
     const wavs = parts.map(([who, p, lang]) => (kokoro && lang === 'en' ? fetch(`${VOICE}/tts`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctrl.signal,
       body: JSON.stringify({ text: p, voice: KVOICE[who] || KVOICE[''], speed: Math.min(1.5, Math.max(0.5, rate * moodSpeed(p))) }),
-    }).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`tts ${r.status}`)))) : null));
+    }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`tts ${r.status}`)))).then((b) => new Blob([C.trimWav(b, /[,;:]$/.test(p) ? 0.1 : 0.25)], { type: 'audio/wav' })) : null));
     wavs.forEach((w) => w && w.catch(() => {}));
     for (let i = 0; i < parts.length;) {
       if (wavs[i] && kokoro) {
@@ -199,7 +201,7 @@
       return o.lang === 'id' && o.text ? o.text : null;
     } catch { return null; }
   }
-  // Model Whisper dimuat pas obrolan dibuka, biar ucapan pertama nggak nunggu loading.
+  // Model Whisper dimuat pas Nara selesai nyapa, biar ucapan pertamamu nggak nunggu loading.
   const sttWarm = () => kokoro && stt && fetch(`${VOICE}/stt`, { method: 'POST', body: new Float32Array(0) }).then((r) => { if (r.status === 404) stt = false; }, () => {});
   function recognize({ continuous = false, interim = continuous, lang = 'en-US', onText, onEnd, onError }) {
     const r = new SR();
@@ -1148,7 +1150,6 @@
     };
     ui.mood = 'idle';
     if (mode === 'ai' && liveOn()) { t.msgs = []; rerender(); startLive(t); return; } // Nara nyapa sendiri lewat suara
-    if (mode === 'ai') sttWarm();
     if (mode === 'ai' && st.engine === 'local' && !(local.engine && local.id === localModel().id)) {
       t.loading = local.progress || { progress: 0 };
       ui.onLoad = (p) => { if (t !== ui.talk || !t.loading) return; t.loading = p; const el = $app.querySelector('#loadbox'); if (el) el.innerHTML = loadHtml(p); };
@@ -1197,6 +1198,7 @@
     setMood('speaking');
     const fresh = await say([[voiceOf(t), text, lang]], talkRate());
     if (t !== ui.talk) return;
+    if (t.mode === 'ai') sttWarm(); // sesudah Nara ngomong: kalau barengan, sapaan pertamanya telat karena rebutan CPU
     setMood(t.busy ? 'thinking' : 'idle');
     if (fresh && st.autoTalk && SR && !t.ended && !t.busy && !ui.rec && !t.loading) talkMic();
   }
@@ -1476,7 +1478,7 @@
     const src = L.ctx.createBufferSource();
     src.buffer = buf;
     src.connect(L.ctx.destination);
-    L.until = Math.max(L.until, L.ctx.currentTime + 0.05);
+    if (L.until < L.ctx.currentTime) L.until = L.ctx.currentTime + 0.2; // cadangan 0,2 dtk biar nggak putus kalau internet goyang
     src.start(L.until);
     L.until += buf.duration;
     L.srcs.push(src);

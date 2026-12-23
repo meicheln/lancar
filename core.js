@@ -295,6 +295,32 @@ ${memory ? `What you remember about them from earlier chats:\n${memory}\n` : ''}
     for (let k = 0; k < s.length; k++) b[k] = s.charCodeAt(k);
     return Float32Array.from(new Int16Array(b.buffer, 0, b.length >> 1), (x) => x / 0x8000);
   }
+  // Kokoro nambahin hening ±0,3 dtk di depan dan ±0,5 dtk di belakang tiap kalimat, jadi kalau disambung kedengeran putus-putus.
+  // Disisain 0,3 dtk biar jedanya wajar. WAV-nya float32 mono 24 kHz dengan header 44 byte; format lain dibiarin.
+  function trimWav(buf, tail = 0.25) {
+    if (buf.byteLength < 48 || new DataView(buf).getUint16(20, true) !== 3) return buf;
+    const x = new Float32Array(buf, 44);
+    const loud = (v) => Math.abs(v) > 0.01;
+    const from = x.findIndex(loud);
+    if (from < 0) return buf;
+    const pcm = x.slice(Math.max(0, from - 1200), x.findLastIndex(loud) + Math.round(tail * 24000));
+    const head = new DataView(buf.slice(0, 44));
+    head.setUint32(4, 36 + pcm.byteLength, true);
+    head.setUint32(40, pcm.byteLength, true);
+    const out = new Uint8Array(44 + pcm.byteLength);
+    out.set(new Uint8Array(head.buffer));
+    out.set(new Uint8Array(pcm.buffer), 44);
+    return out.buffer;
+  }
+  // Kalimat panjang → beberapa klausa, biar Kokoro bisa mulai muter potongan pertama selagi sisanya dibuat.
+  function clauses(s) {
+    if (s.length <= 45) return [s];
+    const out = [];
+    for (const w of s.split(/(?<=[,;:])\s+|\s+(?=(?:and|but|because|when|while|if|which)\b)/i)) {
+      if (out.length && (out[out.length - 1].length < 25 || w.length < 15)) out[out.length - 1] += ` ${w}`; else out.push(w);
+    }
+    return out.map((w, i) => (i < out.length - 1 && !/[,;:]$/.test(w) ? `${w},` : w)); // koma: nadanya nggak turun kayak akhir kalimat
+  }
   // Dibuat terpisah (saat diminta) untuk AI lokal: terjemahan balasan dan contoh jawaban.
   const translateMessages = (text) => [
     { role: 'system', content: 'Translate the English message into natural, casual Indonesian (like chatting with a friend, pakai aku/kamu). Reply with JSON only: {"id": "..."}' },
@@ -561,7 +587,7 @@ Reply with JSON only: {"name":"","facts":[""]}`;
 
   return {
     BUDDY, memoryText, buddyOpener, MEMORY_SYSTEM, parseMemory, mergeMemory, speechStats, speechTips,
-    liveSystem, pcmToB64, b64ToPcm, GRAMMAR_SYSTEM, grammarMessages, parseGrammar, gradeGrammar, indoWords, isIndo, replyLang, langHint, tidyReply, voiceParts,
+    liveSystem, pcmToB64, b64ToPcm, trimWav, clauses, GRAMMAR_SYSTEM, grammarMessages, parseGrammar, gradeGrammar, indoWords, isIndo, replyLang, langHint, tidyReply, voiceParts,
     LEVELS, chatSystem, translateMessages, suggestMessages, parseField, parseChat, GUIDED_PASS, bestMatch,
     shuffle, pick, esc, norm, words, speechMatch, dayStr, dayDiff, addXp, streakNow, questsFor, questProg, questBump, FREEZE_MAX,
     cleanProgress, mergeProgress, packProgress, unpackProgress,

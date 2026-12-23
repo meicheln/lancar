@@ -3,6 +3,7 @@
 // Kenapa nggak di browser: WASM di GitHub Pages jalan satu thread (nggak ada COOP/COEP), jadi 3–5× lebih lambat.
 // Kenapa bukan Chatterbox (bisa [laugh]): di CPU ini 3× lebih lambat dari durasi audionya; GPU udah penuh dipakai Ollama.
 import http from 'node:http';
+import os from 'node:os';
 import { KokoroTTS } from 'kokoro-js';
 import { AutoProcessor, WhisperForConditionalGeneration, Tensor } from '@huggingface/transformers';
 
@@ -15,6 +16,9 @@ if (await fetch(`http://127.0.0.1:${PORT}/health`).then((r) => r.ok, () => false
   console.log('Suara Nara udah jalan (otomatis dari Startup). Jendela ini boleh ditutup.');
   process.exit(0);
 }
+
+// Didahulukan dari kerjaan berat lain (misalnya render video). Tanpa ini suaranya 3× lebih lambat dan Nara putus-putus.
+os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL);
 
 // fp32, bukan q8: q8 di onnxruntime CPU malah 3× lebih lambat (RTF 1,3 vs 0,4).
 const tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'fp32', device: 'cpu' });

@@ -191,6 +191,20 @@ ok(C.parseField('{"id":"Keren!"}', 'id') === 'Keren!' && C.parseField('{"id":""}
 ok(C.parseField('{"suggestions":["\\"Yeah!\\"","Not really.","Maybe."]}', 'suggestions').join('|') === 'Yeah!|Not really.', 'parse saran: buang kutip, maksimal 2');
 ok(C.translateMessages('Hi').length === 2 && C.suggestMessages('How are you?', 'beginner')[0].content.includes('A2'), 'pesan terjemahan & saran');
 
+// ---------- potong hening di ujung suara Kokoro ----------
+const wavOf = (pcm, fmt = 3) => { const b = new ArrayBuffer(44 + pcm.length * 4); const v = new DataView(b); v.setUint16(20, fmt, true); v.setUint32(40, pcm.length * 4, true); new Float32Array(b, 44).set(pcm); return b; };
+const quiet = (n) => Array(n).fill(0.001);
+const cut = C.trimWav(wavOf([...quiet(7200), ...Array(2400).fill(0.5), ...quiet(12000)]));
+const cutPcm = new Float32Array(cut, 44);
+ok(cutPcm.length === 1200 + 2400 + 5999 && cutPcm.filter((v) => v === 0.5).length === 2400, 'hening dipotong, suaranya utuh');
+ok(new DataView(cut).getUint32(40, true) === cutPcm.length * 4 && new DataView(cut).getUint32(4, true) === cut.byteLength - 8, 'header WAV ikut disesuaiin');
+for (const same of [wavOf(quiet(500)), wavOf([0.5, 0.5], 1), new ArrayBuffer(10)]) ok(C.trimWav(same) === same, 'WAV hening, format lain, atau rusak dibiarin');
+
+ok(C.clauses('Sure! That sounds fun.').length === 1, 'kalimat pendek nggak dipecah');
+ok(C.clauses('Last weekend I went hiking with my friends and totally forgot my phone.').join('|') === 'Last weekend I went hiking with my friends,|and totally forgot my phone.', 'dipecah di kata sambung');
+ok(C.clauses("You might mean 'I have gone' if you're talking about a specific past trip, but 'gone' often implies they aren't back yet.").length === 3, 'dipecah di koma & kata sambung');
+ok(C.clauses('Yesterday I walked to the old market with my mom and dad.').length === 1, 'ujung pendek nggak dipisah');
+
 // ---------- PWA: file yang disimpan buat offline & ikon manifest harus ada, kalau nggak sw.js gagal dipasang ----------
 const fs = require('fs');
 const shell = JSON.parse(fs.readFileSync('sw.js', 'utf8').match(/const SHELL = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
