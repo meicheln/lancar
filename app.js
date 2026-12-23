@@ -1856,10 +1856,39 @@
         ${matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '' : `<section class="card"><h2>Pasang di HP</h2>
           <p class="fine">Lancar bisa dipasang kayak aplikasi: ada ikon di layar utama dan tampil layar penuh. Pelajaran, Ulang, dan latihan Reading tetap bisa dibuka tanpa internet; Nara dan feedback AI tetap butuh internet (atau Ollama di laptop).</p>
           ${installEvt ? '<button class="btn primary" data-act="install">Pasang Lancar</button>' : '<p class="fine">Di Chrome: menu ⋮ → <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>. Di iPhone (Safari): tombol Bagikan → <b>Tambah ke Layar Utama</b>.</p>'}</section>`}
-        <section class="card"><h2>Data</h2><p class="fine">Progres (XP, streak, pelajaran, band) tersimpan di browser ini saja. Ganti HP atau browser berarti mulai dari nol.</p></section>
+        <section class="card"><h2>Pindah perangkat</h2>
+          <p>Progres tersimpan di perangkat ini saja. Buat lanjut di HP atau laptop lain: salin link-nya, kirim ke diri sendiri (misalnya lewat WhatsApp), lalu buka di sana.</p>
+          <div class="row"><button class="btn primary" data-act="move-copy">Salin link progres</button></div>
+          <p class="fine">Isinya progres dan yang diingat Nara, jadi jangan dibagiin ke orang lain. API key Gemini nggak ikut.</p>
+          <label class="field"><span>Punya link dari perangkat lain?</span><input id="move-in" autocomplete="off" spellcheck="false" placeholder="Tempel link-nya di sini"></label>
+          <button class="btn" data-act="move-in">Gabungkan</button></section>
       </section></div>`;
     if (st.engine === 'local' && HAS_GPU) refreshLocalStatus();
     if (st.engine === 'ollama') refreshOllama();
+  }
+  async function copyMove() {
+    if (!window.CompressionStream) return toast('Browser ini terlalu lama. Perbarui dulu, lalu coba lagi.');
+    const link = `${location.href.split('#')[0]}#pindah=${await C.packProgress(st)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      toast('Link disalin. Kirim ke perangkat satunya, lalu buka.');
+    } catch { prompt('Salin link ini, lalu buka di perangkat satunya:', link); }
+  }
+  async function importMove(link) {
+    let inc;
+    try { inc = await C.unpackProgress(link); } catch { return toast('Link-nya nggak lengkap, atau browser ini terlalu lama.'); }
+    const sum = (s) => `${s.xp} XP, ${LESSONS.filter((x) => s.done[x.id]).length} pelajaran, streak ${C.streakNow(s, C.dayStr())}`;
+    if (!confirm(`Gabungkan progres dari perangkat lain?\n\nDari link: ${sum(inc)}\nDi sini: ${sum(st)}\n\nProgres di sini nggak dihapus.`)) return;
+    Object.assign(st, C.mergeProgress(st, inc));
+    save();
+    if (!run && !grp && !ui.talk) { ui.scroll = true; home('learn'); }
+    toast('Progres digabung.');
+  }
+  function moveFromLink() {
+    const link = location.hash;
+    if (!link.startsWith('#pindah=')) return;
+    history.replaceState(null, '', location.pathname + location.search); // biar nggak ditanya lagi pas dimuat ulang
+    importMove(link);
   }
   async function refreshOllama() {
     const box = () => $app.querySelector('#ollama-models');
@@ -1939,6 +1968,8 @@
     'quit-sp': () => { if (confirm('Keluar dari tes speaking? Jawabanmu nggak disimpan.')) home('ielts'); },
     goal: (el) => { st.goal = +el.dataset.g; save(); settings(); },
     'key-save': () => { st.key = $app.querySelector('#key').value.trim(); save(); toast(st.key ? 'Key disimpan.' : 'Key dikosongkan.'); settings(); },
+    'move-copy': () => copyMove(),
+    'move-in': () => importMove($app.querySelector('#move-in').value),
     'key-del': () => { st.key = ''; save(); toast('Key dihapus.'); settings(); },
     'ai-retry': () => ui.aiRetry && ui.aiRetry(),
     level: (el) => { st.level = el.dataset.lv; save(); home('talk'); },
@@ -2069,4 +2100,6 @@
 
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; // jalur yang ngatur scroll, bukan browser
   home('learn');
+  moveFromLink();
+  addEventListener('hashchange', moveFromLink); // link dibuka pas Lancar udah kebuka
 })();

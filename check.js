@@ -198,4 +198,36 @@ shell.filter((f) => f !== './').forEach((f) => ok(fs.existsSync(f), `sw.js nyimp
 const mf = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
 ok(mf.icons.some((i) => i.sizes === '192x192') && mf.icons.some((i) => i.sizes === '512x512') && mf.icons.every((i) => fs.existsSync(i.src)), 'ikon manifest kurang/hilang');
 
-console.log(`OK: ${n} cek lolos`);
+// ---------- pindah perangkat ----------
+const laptop = { xp: 320, streak: 5, lastDay: '2026-12-20', freeze: 1, daily: { '2026-12-19': 25, '2026-12-20': 30 }, done: { '0.0': true, '0.1': true, s1: true }, mistakes: ['0.0.s.1'], goal: 50, level: 'beginner',
+  ielts: [{ t: 1000, L: 6.5 }], quest: { day: '2026-12-20', p: { lesson: 2 }, paid: true }, memory: { name: 'Mei', facts: ['Studies biomedical engineering'], weak: [{ from: 'I go yesterday', to: 'I went yesterday', note: 'past' }] }, key: 'AIza-rahasia', engine: 'ollama' };
+const hp = () => ({ xp: 0, streak: 0, lastDay: null, daily: {}, done: {}, mistakes: [], goal: 30, level: 'intermediate', ielts: [], memory: { name: '', facts: [], weak: [] }, key: 'AIza-hp', engine: 'gemini' });
+const same = (a, b, msg) => { assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)), msg); n++; };
+const merge = (a, b) => ({ ...a, ...C.mergeProgress(a, C.cleanProgress(b)) });
+const first = merge(hp(), laptop);
+same({ ...first, key: '', engine: '' }, { ...laptop, key: '', engine: '' }, 'HP baru dapat semua progres laptop');
+ok(first.key === 'AIza-hp' && first.engine === 'gemini', 'key & mesin AI tetap punya perangkat ini');
+same(merge(first, laptop), first, 'link yang sama dibuka dua kali: hasilnya sama');
+const hp2 = { ...first, daily: { ...first.daily } }; C.addXp(hp2, 15, '2026-12-21');
+const lap2 = { ...laptop, daily: { ...laptop.daily } }; C.addXp(lap2, 10, '2026-12-22');
+for (const m of [merge(hp2, lap2), merge(lap2, hp2)]) ok(m.xp === 345 && m.streak === 7 && m.lastDay === '2026-12-22', 'belajar gantian di dua perangkat: XP dan streak nyambung');
+ok(merge({ ...hp(), xp: 5, streak: 1, lastDay: '2026-12-21', daily: { '2026-12-21': 5 }, done: { '3.0': true } }, laptop).streak === 6, 'HP baru dipakai sehari, streak laptop nyambung');
+ok(merge({ ...hp(), xp: 5, streak: 1, lastDay: '2026-12-23', daily: { '2026-12-23': 5 }, done: {} }, laptop).streak === 1, 'streak yang udah putus nggak hidup lagi');
+ok(merge({ ...hp(), xp: 5, goal: 20, done: { '3.0': true } }, laptop).goal === 20 && Object.keys(merge({ ...hp(), xp: 5, done: { '3.0': true } }, laptop).done).length === 4, 'setelan lama dipertahankan, pelajaran digabung');
+const evil = '<img src=x onerror=alert(1)>';
+const dirty = JSON.stringify(C.cleanProgress({ xp: evil, goal: evil, level: 'constructor', streak: -5, lastDay: evil, daily: { [evil]: 1, '2026-12-01': evil }, done: { [evil]: true }, mistakes: [evil, 5], ielts: [{ t: 1, L: evil, R: null }, null], quest: { day: '2026-12-01', p: { [evil]: 1, lesson: evil }, paid: evil }, freeze: 99, memory: 'x', key: evil }));
+ok(!dirty.includes('<') && dirty.includes('"freeze":2') && dirty.includes('"level":"intermediate"') && dirty.includes('"ielts":[{"t":1}]'), 'isi link jahat disaring');
+
+(async () => {
+  const code = await C.packProgress(laptop);
+  const link = `https://contoh.id/lancar/#pindah=${code}`;
+  same(await C.unpackProgress(`Lanjut di HP: ${link} ya`), C.cleanProgress(laptop), 'bungkus lalu buka: isinya sama');
+  ok(/^[\w-]+[A-Za-z0-9]$/.test(code) && !JSON.stringify(await C.unpackProgress(link)).includes('AIza'), 'link aman buat WhatsApp dan nggak bawa API key');
+  for (const bad of ['', 'halo', link.slice(0, -10), link.replace(code, 'AAAA')]) await assert.rejects(C.unpackProgress(bad), `link rusak harus ditolak: ${bad.slice(0, 40)}`), n++;
+  // pengguna berat: semua pelajaran selesai, banyak salah, riwayat penuh
+  const heavy = { ...laptop, done: Object.fromEntries(UNITS.flatMap((u, i) => u.lessons.map((_, j) => [`${i}.${j}`, true]))), mistakes: [...Array(80)].map((_, i) => `${i % 16}.${i % 3}.s.${i % 5}`),
+    daily: Object.fromEntries([...Array(30)].map((_, i) => [`2026-12-${String(i + 1).padStart(2, '0')}`, 10 + i])), ielts: [...Array(60)].map((_, i) => ({ t: 1.78e12 + i * 86413579, L: 6.5, R: 7 })) };
+  const size = (await C.packProgress(heavy)).length;
+  ok(size < 4000, `link pengguna berat kepanjangan: ${size}`);
+  console.log(`OK: ${n} cek lolos (link terberat ${size} huruf)`);
+})();

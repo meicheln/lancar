@@ -482,6 +482,59 @@ Reply with JSON only: {"name":"","facts":[""]}`;
     return m;
   }
 
+  // ---------- pindah perangkat (progres dibungkus jadi link) ----------
+  // Link bisa datang dari siapa saja dan isinya ikut digambar di halaman, jadi tiap field disaring. API key sengaja nggak ikut.
+  function cleanProgress(o) {
+    const num = (x) => (Number.isFinite(x) && x > 0 ? Math.min(1e7, Math.floor(x)) : 0);
+    const isDay = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d));
+    const arr = (x) => (Array.isArray(x) ? x : []);
+    const str = (x) => (typeof x === 'string' ? x.slice(0, 300) : '');
+    const nums = (x, okKey) => Object.fromEntries(Object.entries(x || {}).filter(([k]) => okKey(k)).map(([k, v]) => [k, num(v)]));
+    const mem = o.memory || {};
+    return {
+      xp: num(o.xp), streak: num(o.streak), lastDay: isDay(o.lastDay) ? o.lastDay : null, freeze: Math.min(FREEZE_MAX, num(o.freeze)),
+      daily: nums(o.daily, isDay),
+      done: Object.fromEntries(Object.keys(o.done || {}).filter((k) => /^(\d+\.\d+|s\d+)$/.test(k) && o.done[k]).map((k) => [k, true])),
+      mistakes: arr(o.mistakes).filter((k) => /^\d+\.\d+\.[sf]\.\d+$/.test(k)),
+      ielts: arr(o.ielts).filter((e) => e && num(e.t)).map((e) => Object.fromEntries([['t', num(e.t)], ...['L', 'R', 'W', 'S'].filter((k) => Number.isFinite(e[k]) && e[k] >= 0 && e[k] <= 9).map((k) => [k, e[k]])])),
+      quest: o.quest && isDay(o.quest.day) ? { day: o.quest.day, p: nums(o.quest.p, (k) => QUEST_POOL.some((q) => q.k === k)), paid: o.quest.paid === true } : null,
+      goal: [10, 20, 30, 50].includes(o.goal) ? o.goal : 30,
+      level: Object.hasOwn(LEVELS, o.level) ? o.level : 'intermediate',
+      memory: { name: str(mem.name), facts: arr(mem.facts).map(str).filter(Boolean), weak: arr(mem.weak).map((w) => ({ from: str(w?.from), to: str(w?.to), note: str(w?.note) })).filter((w) => w.from && w.to) },
+    };
+  }
+  // Digabung, bukan ditimpa, jadi aman diulang dan bolak-balik. Balik cuma field progres; setelan mesin AI dan key tetap punya perangkat ini.
+  // shortcut: XP di hari yang sama diambil yang terbesar, bukan dijumlah; butuh catatan XP per perangkat kalau mau pas.
+  function mergeProgress(st, inc) {
+    const [a, b] = (inc.lastDay || '') > (st.lastDay || '') ? [inc, st] : [st, inc]; // a = yang terakhir belajar
+    const gap = b.lastDay ? dayDiff(b.lastDay, a.lastDay) : Infinity;
+    const daily = {};
+    for (const d of Object.keys({ ...st.daily, ...inc.daily })) if (dayDiff(d, a.lastDay || d) <= 30) daily[d] = Math.max(st.daily[d] || 0, inc.daily[d] || 0);
+    const xp = (s) => Object.keys(daily).reduce((n, d) => n + daily[d] - (s.daily[d] || 0), s.xp); // XP-nya ditambah hari yang cuma ada di perangkat satunya
+    const isNew = !st.xp && !Object.keys(st.done).length;
+    return {
+      xp: Math.max(xp(st), xp(inc)), daily, lastDay: a.lastDay,
+      streak: gap <= a.streak ? Math.max(a.streak, b.streak + gap) : a.streak, // streak nyambung kalau hari belajarnya bersebelahan
+      freeze: Math.max(st.freeze || 0, inc.freeze),
+      done: { ...inc.done, ...st.done },
+      mistakes: [...new Set([...st.mistakes, ...inc.mistakes])],
+      ielts: [...new Map([...inc.ielts, ...st.ielts].map((e) => [e.t, e])).values()].sort((x, y) => x.t - y.t).slice(-60),
+      quest: inc.quest && (!st.quest || inc.quest.day > st.quest.day) ? inc.quest : st.quest,
+      goal: isNew ? inc.goal : st.goal, level: isNew ? inc.level : st.level,
+      memory: mergeMemory(inc.memory, st.memory, (st.memory || {}).weak),
+    };
+  }
+  const pipe = (data, stream) => new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer().then((b) => new Uint8Array(b));
+  async function packProgress(st) {
+    const bytes = await pipe(JSON.stringify(cleanProgress(st)), new CompressionStream('gzip')); // gzip punya checksum: link kepotong ketahuan
+    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  async function unpackProgress(link) {
+    const code = /#pindah=([\w-]+)/.exec(link)[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(code), (c) => c.charCodeAt(0));
+    return cleanProgress(JSON.parse(new TextDecoder().decode(await pipe(bytes, new DecompressionStream('gzip')))));
+  }
+
   // ---------- statistik bicara (ala review GoPrep) ----------
   // turns: [{text, ms (lama ngomong), wait (jeda sebelum mulai ngomong)}]
   const FILLERS = /\b(u+m+|u+h+|e+r+m*|hmm+|you know|i mean|kind of like)\b/gi;
@@ -511,6 +564,7 @@ Reply with JSON only: {"name":"","facts":[""]}`;
     liveSystem, pcmToB64, b64ToPcm, GRAMMAR_SYSTEM, grammarMessages, parseGrammar, gradeGrammar, indoWords, isIndo, replyLang, langHint, tidyReply, voiceParts,
     LEVELS, chatSystem, translateMessages, suggestMessages, parseField, parseChat, GUIDED_PASS, bestMatch,
     shuffle, pick, esc, norm, words, speechMatch, dayStr, dayDiff, addXp, streakNow, questsFor, questProg, questBump, FREEZE_MAX,
+    cleanProgress, mergeProgress, packProgress, unpackProgress,
     sentenceItem, fillItem, buildLesson, itemFromRef, refKey, tilesCorrect,
     L_TABLE, R_TABLE, bandFromRaw, overallBand, textCorrect, isCorrect, countWords,
     analyzeWriting, analyzeSpeaking, feedbackPrompt, parseFeedback,

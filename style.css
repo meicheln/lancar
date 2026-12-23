@@ -353,6 +353,7 @@ textarea:focus { outline: none; border-color: var(--ink); }
 .examiner ul { margin: 4px 0 0; padding-left: 20px; }
 .speaking .mic { margin: 18px auto 0; }
 .field { display: grid; gap: 6px; margin-bottom: 12px; font-weight: 600; font-size: 14px; }
+.fine + .field { margin-top: 18px; }
 .field input {
   padding: 12px; font: 16px var(--font); color: var(--ink);
   border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg);
